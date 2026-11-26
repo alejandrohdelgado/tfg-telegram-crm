@@ -1,0 +1,108 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  background: #0b1220;
+  color: #e7edf5;
+  font: 0.95rem/1.5 system-ui, sans-serif;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  background: #111b2e;
+  border-bottom: 1px solid #273449;
+}
+
+h1 {
+  margin: 0;
+  font: 600 1.2rem Georgia, serif;
+}
+
+.menu-toggle {
+  position: relative;
+  border: 1px solid #35445c;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.7rem;
+  background: #18243a;
+  color: inherit;
+  cursor: pointer;
+}
+
+.unread-dot {
+  position: absolute;
+  top: 0.2rem;
+  right: 0.2rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: #ef4444;
+}
+
+.client-menu {
+  max-width: 22rem;
+  padding: 0.75rem 1rem;
+  background: #111b2e;
+  border-bottom: 1px solid #273449;
+}
+
+.client-menu h2 {
+  margin: 0 0 0.5rem;
+  color: #aab8ca;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.client-menu ul {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.client-choice {
+  position: relative;
+  width: 100%;
+  padding: 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.client-choice:hover,
+.client-choice:focus-visible {
+  border-color: #35445c;
+  background: #18243a;
+  outline: none;
+}
+
+.conversation-content {
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: 1.25rem;
+}
+
+.message-list {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.message-list li {
+  max-width: 85%;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.75rem;
+  background: #18243a;
+}
+
+.message-list li[data-sender="advisor"] {
+  margin-left: auto;
+  background: #173247;
+}

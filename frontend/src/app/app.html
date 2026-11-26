@@ -1,0 +1,60 @@
+<header class="topbar">
+  <button
+    class="menu-toggle"
+    type="button"
+    [attr.aria-label]="conversationStore.hasUnreadConversations()
+      ? 'Mostrar u ocultar lista de clientes. Hay mensajes sin leer'
+      : 'Mostrar u ocultar lista de clientes'"
+    [attr.aria-expanded]="menuOpen()"
+    (click)="toggleMenu()"
+  >
+    <span aria-hidden="true">☰</span>
+    @if (conversationStore.hasUnreadConversations()) {
+      <span class="unread-dot" aria-hidden="true"></span>
+    }
+  </button>
+  <h1>Panel de conversaciones</h1>
+</header>
+
+@if (menuOpen()) {
+  <nav class="client-menu" aria-label="Lista de clientes">
+    <h2>Clientes</h2>
+    <ul>
+      @for (conversation of conversationStore.conversations(); track conversation.id) {
+        <li>
+          <button
+            type="button"
+            class="client-choice"
+            [attr.aria-label]="conversation.hasUnreadMessages
+              ? conversation.clientName + ', mensajes sin leer'
+              : conversation.clientName"
+            (click)="selectClient(conversation.id)"
+          >
+            {{ conversation.clientName }}
+            @if (conversation.hasUnreadMessages) {
+              <span class="unread-dot" aria-hidden="true"></span>
+            }
+          </button>
+        </li>
+      }
+    </ul>
+  </nav>
+}
+
+<main class="conversation-content">
+  @if (conversationStore.selectedConversation(); as conversation) {
+    <section aria-label="Historial de conversación">
+      <h2>{{ conversation.clientName }}</h2>
+      <ul class="message-list">
+        @for (message of conversation.messages; track message.id) {
+          <li [attr.data-sender]="message.sender">
+            <strong>{{ message.sender === 'client' ? 'Cliente' : 'Asesor' }}:</strong>
+            {{ message.text }}
+          </li>
+        }
+      </ul>
+    </section>
+  } @else {
+    <p>Selecciona un cliente para ver la conversación.</p>
+  }
+</main>

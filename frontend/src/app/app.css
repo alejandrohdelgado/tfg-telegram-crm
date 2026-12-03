@@ -91,6 +91,8 @@ h1 {
 .message-list {
   display: grid;
   gap: 0.5rem;
+  max-height: 55vh;
+  overflow-y: auto;
   padding: 0;
   list-style: none;
 }
@@ -105,4 +107,67 @@ h1 {
 .message-list li[data-sender="advisor"] {
   margin-left: auto;
   background: #173247;
+}
+
+.message-composer {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.message-composer label {
+  color: #aab8ca;
+}
+
+.message-composer textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 5rem;
+  resize: vertical;
+  padding: 0.75rem;
+  border: 1px solid #35445c;
+  border-radius: 0.5rem;
+  background: #111b2e;
+  color: inherit;
+  font: inherit;
+}
+
+.message-composer button {
+  justify-self: end;
+  padding: 0.6rem 1rem;
+  border: 1px solid #35445c;
+  border-radius: 0.5rem;
+  background: #18243a;
+  color: inherit;
+  cursor: pointer;
+}
+
+.message-composer button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+@media (max-width: 640px) {
+  .conversation-content {
+    padding: 0.75rem;
+  }
+
+  .message-list {
+    max-height: 60vh;
+  }
+
+  .message-list li {
+    max-width: 92%;
+  }
+
+  .message-composer {
+    position: sticky;
+    bottom: 0;
+    padding: 0.75rem 0;
+    background: #0b1220;
+  }
+
+  .message-composer button {
+    width: 100%;
+  }
 }

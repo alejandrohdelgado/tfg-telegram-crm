@@ -51,3 +51,35 @@ export function receiveIncomingMessage(
     ),
   };
 }
+
+export function sendAdvisorMessage(
+  state: ConversationPanelState,
+  messageId: string,
+  text: string,
+): ConversationPanelState {
+  const normalizedText = text.trim();
+  const conversationId = state.selectedConversationId;
+
+  if (
+    !normalizedText ||
+    !conversationId ||
+    !state.conversations.some((conversation) => conversation.id === conversationId)
+  ) {
+    return state;
+  }
+
+  const message: ChatMessage = {
+    id: messageId,
+    text: normalizedText,
+    sender: 'advisor',
+  };
+
+  return {
+    ...state,
+    conversations: state.conversations.map((conversation) =>
+      conversation.id === conversationId
+        ? { ...conversation, messages: [...conversation.messages, message] }
+        : conversation,
+    ),
+  };
+}

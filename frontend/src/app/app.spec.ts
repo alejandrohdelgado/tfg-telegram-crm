@@ -84,4 +84,118 @@ describe('App', () => {
     fixture.detectChanges();
     expect(menuButton.getAttribute('aria-label')).not.toContain('Hay mensajes sin leer');
   });
+
+  it('sends a message from the composer button and clears the draft', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    const menuButton = fixture.nativeElement.querySelector(
+      '.menu-toggle',
+    ) as HTMLButtonElement;
+    menuButton.click();
+    fixture.detectChanges();
+
+    const clientButton = Array.from(
+      fixture.nativeElement.querySelectorAll('.client-choice') as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.textContent?.includes('Cliente de prueba 1'));
+    clientButton?.click();
+    fixture.detectChanges();
+
+    const textarea = fixture.nativeElement.querySelector(
+      '.message-composer textarea',
+    ) as HTMLTextAreaElement | null;
+    expect(textarea).not.toBeNull();
+    if (!textarea) return;
+
+    const sendButton = fixture.nativeElement.querySelector(
+      '.message-composer button',
+    ) as HTMLButtonElement;
+    expect(sendButton.disabled).toBe(true);
+
+    textarea.value = 'Respuesta desde el panel';
+    textarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(sendButton.disabled).toBe(false);
+
+    sendButton.click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Respuesta desde el panel');
+    expect(textarea.value).toBe('');
+  });
+
+  it('sends on Enter but does not prevent Shift+Enter', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('.menu-toggle').click();
+    fixture.detectChanges();
+    const clientButtons = fixture.nativeElement.querySelectorAll(
+      '.client-choice',
+    ) as NodeListOf<HTMLButtonElement>;
+    const clientButton = Array.from(clientButtons).find((button) =>
+      button.textContent?.includes('Cliente de prueba 1'),
+    );
+    clientButton?.click();
+    fixture.detectChanges();
+
+    const textarea = fixture.nativeElement.querySelector(
+      '.message-composer textarea',
+    ) as HTMLTextAreaElement;
+    textarea.value = 'Respuesta con Enter';
+    textarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    textarea.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'Enter', bubbles: true, cancelable: true,
+    }));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Respuesta con Enter');
+    expect(textarea.value).toBe('');
+
+    textarea.value = 'Texto para nueva línea';
+    textarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const shiftEnter = new KeyboardEvent('keydown', {
+      key: 'Enter', shiftKey: true, bubbles: true, cancelable: true,
+    });
+    textarea.dispatchEvent(shiftEnter);
+    expect(shiftEnter.defaultPrevented).toBe(false);
+    expect(fixture.nativeElement.textContent).not.toContain('Texto para nueva línea');
+  });
+
+  it('keeps a newly sent message as the last item in the message list', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    fixture.nativeElement.querySelector('.menu-toggle').click();
+    fixture.detectChanges();
+
+    const clientButtons = fixture.nativeElement.querySelectorAll(
+      '.client-choice',
+    ) as NodeListOf<HTMLButtonElement>;
+    Array.from(clientButtons)
+      .find((button) => button.textContent?.includes('Cliente de prueba 1'))
+      ?.click();
+    fixture.detectChanges();
+
+    const messageList = fixture.nativeElement.querySelector(
+      '.message-list',
+    ) as HTMLElement;
+    expect(messageList).not.toBeNull();
+
+    const textarea = fixture.nativeElement.querySelector(
+      '.message-composer textarea',
+    ) as HTMLTextAreaElement;
+    textarea.value = 'Último mensaje sintético';
+    textarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    fixture.nativeElement.querySelector(
+      '.message-composer button',
+    ).click();
+    fixture.detectChanges();
+
+    const messages = fixture.nativeElement.querySelectorAll('.message-list li');
+    expect(messages[messages.length - 1].textContent)
+      .toContain('Último mensaje sintético');
+  });
 });

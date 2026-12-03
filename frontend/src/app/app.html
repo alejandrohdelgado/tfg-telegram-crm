@@ -45,7 +45,7 @@
   @if (conversationStore.selectedConversation(); as conversation) {
     <section aria-label="Historial de conversación">
       <h2>{{ conversation.clientName }}</h2>
-      <ul class="message-list">
+      <ul #messageList class="message-list">
         @for (message of conversation.messages; track message.id) {
           <li [attr.data-sender]="message.sender">
             <strong>{{ message.sender === 'client' ? 'Cliente' : 'Asesor' }}:</strong>
@@ -53,6 +53,18 @@
           </li>
         }
       </ul>
+      <form class="message-composer" (submit)="sendMessage($event)">
+        <label for="message-draft">Mensaje</label>
+        <textarea
+          id="message-draft"
+          [value]="messageDraft()"
+          (input)="updateMessageDraft($event)"
+          (keydown)="handleComposerKeydown($event)"
+        ></textarea>
+        <button type="submit" [disabled]="!messageDraft().trim()">
+          Enviar
+        </button>
+      </form>
     </section>
   } @else {
     <p>Selecciona un cliente para ver la conversación.</p>

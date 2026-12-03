@@ -1,0 +1,25 @@
+services:
+  postgres:
+    image: postgres:18
+    container_name: pre-proyecto-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pre_proyecto}
+      POSTGRES_USER: ${POSTGRES_USER:-pre_proyecto}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-pre_proyecto} -d ${POSTGRES_DB:-pre_proyecto}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:

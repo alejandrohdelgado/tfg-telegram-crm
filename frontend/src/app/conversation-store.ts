@@ -6,6 +6,7 @@ import {
   hasUnreadConversations as containsUnread,
   receiveIncomingMessage as applyIncomingMessage,
   selectConversation as selectConversationState,
+  sendAdvisorMessage as applyAdvisorMessage,
 } from './conversation-state';
 
 @Injectable({ providedIn: 'root' })
@@ -34,6 +35,12 @@ export class ConversationStore {
   receiveIncomingMessage(conversationId: string, message: ChatMessage): void {
     this.state.update((current) =>
       applyIncomingMessage(current, conversationId, message),
+    );
+  }
+
+  sendAdvisorMessage(text: string): void {
+    this.state.update((current) =>
+      applyAdvisorMessage(current, `advisor-${crypto.randomUUID()}`, text),
     );
   }
 }

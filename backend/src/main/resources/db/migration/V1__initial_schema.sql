@@ -1,0 +1,75 @@
+-- Esquema inicial de persistencia (SPEC-003).
+-- Mantener sincronizado con specs/contracts/database-schema.sql.
+
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+CREATE TABLE clients (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    telegram_chat_id BIGINT NOT NULL,
+    name VARCHAR(200) NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT uq_clients_telegram_chat_id UNIQUE (telegram_chat_id)
+);
+
+CREATE TYPE message_sender AS ENUM ('CLIENT', 'ADVISOR');
+
+CREATE TYPE message_delivery_status AS ENUM (
+    'PENDING',
+    'SENT',
+    'DELIVERED',
+    'FAILED',
+    'READ'
+);
+
+CREATE TABLE messages (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    client_id UUID NOT NULL,
+    sender message_sender NOT NULL,
+    content TEXT NOT NULL,
+    delivery_status message_delivery_status NOT NULL DEFAULT 'PENDING',
+
+    read_by_advisor BOOLEAN NOT NULL DEFAULT FALSE,
+    read_by_client BOOLEAN NOT NULL DEFAULT FALSE,
+
+    sent_at TIMESTAMP WITH TIME ZONE,
+    delivered_at TIMESTAMP WITH TIME ZONE,
+    read_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_messages_client
+        FOREIGN KEY (client_id)
+        REFERENCES clients (id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT ck_messages_content_not_empty
+        CHECK (BTRIM(content) <> ''),
+
+    CONSTRAINT ck_messages_client_read_state
+        CHECK (
+            sender <> 'CLIENT'
+            OR read_by_advisor IS NOT NULL
+        ),
+
+    CONSTRAINT ck_messages_client_read_at
+        CHECK (
+            read_at IS NULL
+            OR delivery_status = 'READ'
+        )
+);
+
+CREATE INDEX idx_messages_client_created
+    ON messages (client_id, created_at DESC);
+
+CREATE INDEX idx_messages_delivery_status
+    ON messages (delivery_status);
+
+CREATE INDEX idx_messages_unread_by_advisor
+    ON messages (client_id, created_at DESC)
+    WHERE sender = 'CLIENT' AND read_by_advisor = FALSE;
+
+CREATE INDEX idx_messages_unread_by_client
+    ON messages (client_id, created_at DESC)
+    WHERE sender = 'ADVISOR' AND read_by_client = FALSE;

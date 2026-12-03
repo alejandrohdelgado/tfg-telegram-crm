@@ -1,44 +1,363 @@
 openapi: 3.1.0
 info:
-  title: [NOMBRE_DEL_PROYECTO] API (Contrato Global Único)
-  description: Contrato canónico de interfaz REST entre Backend y Frontend. Se amplía incrementalmente mediante propuestas aprobadas en `/plan`.
-  version: 1.0.0
+  title: Panel Telegram de Asesoría API
+  description: |
+    Contrato canónico de la interfaz REST entre el backend y el panel Angular.
 
+    Convenciones:
+    - Identificadores UUID serializados como string.
+    - Fechas en ISO-8601 con offset.
+    - Errores en `application/problem+json` (RFC 7807), sin trazas internas.
+    - El contenido de un mensaje se recorta y debe tener entre 1 y 4096 caracteres.
+    - CORS limitado al origen configurado (por defecto `http://localhost:4200`).
+    - SSE en `GET /api/v1/events`: eventos `snapshot`, `message.created` y `message.read`.
+      Los eventos son efímeros; no hay replay ni `Last-Event-ID`.
+  version: 1.2.0
+servers:
+  - url: http://localhost:8080
+    description: Backend local de desarrollo.
+security: []
+tags:
+  - name: Health
+    description: Estado del servicio.
+  - name: Clients
+    description: Clientes y conversaciones.
+  - name: Messages
+    description: Mensajes y estado de lectura.
+  - name: Events
+    description: Stream SSE de cambios en vivo.
 paths:
   /api/v1/health:
     get:
+      tags: [Health]
       summary: Comprobación de estado del servicio
-      description: Endpoint básico de healthcheck para verificar conectividad.
+      description: Comprueba que el backend responde y que la base de datos es accesible.
       operationId: healthCheck
       responses:
         '200':
-          description: Servicio operativo
+          description: Servicio operativo y base de datos accesible.
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - status
-                properties:
-                  status:
-                    type: string
-                    example: UP
-        '500':
-          description: Error interno del servidor
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: Servicio no disponible o base de datos inaccesible.
           content:
-            application/problem+json:
+            application/json:
               schema:
-                $ref: '#/components/schemas/ProblemDetail'
+                $ref: '#/components/schemas/HealthResponse'
+  /api/v1/events:
+    get:
+      tags: [Events]
+      summary: Suscribirse a los cambios del panel
+      description: |
+        Abre un stream `text/event-stream` con los cambios de todas las conversaciones.
 
+        El primer evento es siempre `snapshot`, con la misma lista y orden que
+        `GET /api/v1/clients`. Después se emiten:
+
+        - `message.created`: mensaje confirmado, tanto de cliente como de asesor.
+        - `message.read`: mensaje de cliente marcado como leído por primera vez.
+
+        Los eventos no se persisten ni se reproducen y no se usa `Last-Event-ID`.
+        Si la conexión se corta, el navegador reconecta y recibe un nuevo `snapshot`.
+        El servidor envía un comentario de latido cada 15 segundos y un `retry`
+        de 5000 ms.
+      operationId: streamEvents
+      x-sse-events:
+        snapshot:
+          description: Estado inicial de las conversaciones.
+          data:
+            $ref: '#/components/schemas/SnapshotEvent'
+        message.created:
+          description: Mensaje confirmado de cliente o asesor.
+          data:
+            $ref: '#/components/schemas/MessageEvent'
+        message.read:
+          description: Mensaje de cliente marcado como leído por primera vez.
+          data:
+            $ref: '#/components/schemas/MessageEvent'
+      responses:
+        '200':
+          description: Stream SSE abierto.
+          headers:
+            Cache-Control:
+              description: Evita el almacenamiento en caché del stream.
+              schema:
+                type: string
+                example: no-cache
+            X-Accel-Buffering:
+              description: Desactiva el buffering de proxies intermedios.
+              schema:
+                type: string
+                example: 'no'
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: |
+                  Secuencia de eventos SSE con líneas `event:` y `data:`.
+                  Los nombres y payloads se detallan en `x-sse-events`.
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/clients:
+    get:
+      tags: [Clients]
+      summary: Listar conversaciones
+      description: |
+        Devuelve los clientes con su número de mensajes del cliente sin leer y
+        la fecha del último mensaje. El orden es `lastMessageAt` descendente;
+        los clientes sin mensajes quedan al final.
+      operationId: listClients
+      responses:
+        '200':
+          description: Lista de conversaciones.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ClientSummary'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/clients/{clientId}/messages:
+    parameters:
+      - $ref: '#/components/parameters/ClientId'
+    get:
+      tags: [Messages]
+      summary: Consultar una conversación
+      description: Devuelve los mensajes ordenados por `createdAt` ascendente y, a igualdad, por `id`.
+      operationId: listMessages
+      responses:
+        '200':
+          description: Mensajes de la conversación en orden cronológico.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Message'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags: [Messages]
+      summary: Responder como asesor
+      description: |
+        Crea un mensaje del asesor en estado `PENDING`. El envío real a Telegram
+        queda fuera de esta versión del contrato.
+      operationId: createAdvisorMessage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMessageRequest'
+      responses:
+        '201':
+          description: Mensaje creado.
+          headers:
+            Location:
+              description: URI de la conversación donde se ha creado el mensaje.
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/messages/{messageId}/read:
+    patch:
+      tags: [Messages]
+      summary: Marcar un mensaje como leído por el asesor
+      description: |
+        Solo aplica a mensajes enviados por el cliente. Es idempotente: si el
+        mensaje ya está leído, no modifica `readAt`.
+      operationId: markMessageAsRead
+      parameters:
+        - $ref: '#/components/parameters/MessageId'
+      responses:
+        '200':
+          description: Mensaje actualizado o ya leído.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
 components:
+  parameters:
+    ClientId:
+      name: clientId
+      in: path
+      required: true
+      description: Identificador UUID del cliente.
+      schema:
+        type: string
+        format: uuid
+    MessageId:
+      name: messageId
+      in: path
+      required: true
+      description: Identificador UUID del mensaje.
+      schema:
+        type: string
+        format: uuid
+  responses:
+    BadRequest:
+      description: Solicitud inválida.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    NotFound:
+      description: Recurso no encontrado.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    Conflict:
+      description: La operación no es aplicable al estado actual del recurso.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    ServiceUnavailable:
+      description: El estado inicial del stream no está disponible temporalmente.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    InternalServerError:
+      description: Error interno del servidor.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
   schemas:
+    HealthResponse:
+      type: object
+      description: Estado del servicio.
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [UP, DOWN]
+          example: UP
+    ClientSummary:
+      type: object
+      description: Resumen de una conversación para el panel.
+      required: [id, name, telegramChatId, unreadCount]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 200
+          example: Cliente de prueba
+        telegramChatId:
+          type: integer
+          format: int64
+          example: 123456789
+        unreadCount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Mensajes del cliente pendientes de leer por el asesor.
+          example: 3
+        lastMessageAt:
+          type: [string, 'null']
+          format: date-time
+          description: Fecha del último mensaje; nula si el cliente no tiene mensajes.
+    Message:
+      type: object
+      description: Mensaje de una conversación.
+      required:
+        - id
+        - clientId
+        - sender
+        - content
+        - deliveryStatus
+        - readByAdvisor
+        - readByClient
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        clientId:
+          type: string
+          format: uuid
+        sender:
+          type: string
+          enum: [CLIENT, ADVISOR]
+        content:
+          type: string
+          minLength: 1
+          maxLength: 4096
+        deliveryStatus:
+          type: string
+          enum: [PENDING, SENT, DELIVERED, FAILED, READ]
+        readByAdvisor:
+          type: boolean
+        readByClient:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        sentAt:
+          type: [string, 'null']
+          format: date-time
+        deliveredAt:
+          type: [string, 'null']
+          format: date-time
+        readAt:
+          type: [string, 'null']
+          format: date-time
+    CreateMessageRequest:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          description: Texto del mensaje; se recorta antes de persistir.
+          example: Hola, revisamos tu consulta esta tarde.
+    SnapshotEvent:
+      type: array
+      description: Lista inicial de conversaciones, con el mismo orden que `GET /api/v1/clients`.
+      items:
+        $ref: '#/components/schemas/ClientSummary'
+    MessageEvent:
+      type: object
+      description: Payload de los eventos `message.created` y `message.read`.
+      required: [message, client]
+      properties:
+        message:
+          $ref: '#/components/schemas/Message'
+        client:
+          $ref: '#/components/schemas/ClientSummary'
     ProblemDetail:
       type: object
-      description: Estándar RFC 7807 para respuestas de error de la API
-      required:
-        - type
-        - title
-        - status
+      description: Estándar RFC 7807 para respuestas de error.
+      required: [type, title, status]
       properties:
         type:
           type: string
@@ -52,8 +371,15 @@ components:
           example: 400
         detail:
           type: string
-          example: Parámetro o cuerpo de solicitud inválido
+          example: La solicitud contiene datos inválidos
         instance:
           type: string
           format: uri
-          example: /api/v1/resource
+          example: /api/v1/clients
+        errors:
+          type: object
+          description: Errores de validación por campo (solo en respuestas 400).
+          additionalProperties:
+            type: string
+          example:
+            content: El contenido es obligatorio

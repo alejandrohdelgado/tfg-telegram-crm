@@ -5,6 +5,7 @@ import {
   markConversationAsRead,
   receiveIncomingMessage,
   selectConversation,
+  sendAdvisorMessage,
 } from './conversation-state';
 
 describe('hasUnreadConversations', () => {
@@ -57,6 +58,45 @@ describe('selectConversation', () => {
     expect(result.conversations[0].hasUnreadMessages).toBe(false);
     expect(result.conversations[1].hasUnreadMessages).toBe(true);
     expect(initialState.conversations[0].hasUnreadMessages).toBe(true);
+  });
+});
+
+describe('sendAdvisorMessage', () => {
+  const createState = (selectedConversationId: string | null = 'client-001'): ConversationPanelState => ({
+    selectedConversationId,
+    conversations: [
+      { id: 'client-001', clientName: 'Cliente 1', messages: [], hasUnreadMessages: false },
+      { id: 'client-002', clientName: 'Cliente 2', messages: [], hasUnreadMessages: true },
+    ],
+  });
+
+  it('adds a trimmed advisor message only to the selected conversation', () => {
+    const initialState = createState();
+
+    const result = sendAdvisorMessage(
+      initialState,
+      'advisor-message-001',
+      '  Respuesta de prueba\nsegunda línea  ',
+    );
+
+    expect(result.conversations[0].messages).toEqual([
+      { id: 'advisor-message-001', text: 'Respuesta de prueba\nsegunda línea', sender: 'advisor' },
+    ]);
+    expect(result.conversations[0].hasUnreadMessages).toBe(false);
+    expect(result.conversations[1]).toEqual(initialState.conversations[1]);
+    expect(initialState.conversations[0].messages).toEqual([]);
+  });
+
+  it('does not add an empty or whitespace-only message', () => {
+    const initialState = createState();
+
+    expect(sendAdvisorMessage(initialState, 'advisor-message-002', ' \n  ')).toBe(initialState);
+  });
+
+  it('does not add a message when there is no selected conversation', () => {
+    const initialState = createState(null);
+
+    expect(sendAdvisorMessage(initialState, 'advisor-message-003', 'Respuesta')).toBe(initialState);
   });
 });
 

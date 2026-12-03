@@ -24,3 +24,4 @@
 ## Reglas Locales
 1. Las reglas globales, agentes (`Ask`, `Review`) y comandos (`/spec`, `/plan`, `/implement`, `/tdd`, `/quick`, `/review`) residen en `~/.config/opencode/`.
 2. Prohibido usar datos reales de clientes o hardcodear el token del bot de Telegram (usar siempre variables de entorno).
+3. **Un commit por spec:** al cerrar cada spec (después de `/review` y con tests en verde), hacer un commit propio que incluya solo los cambios de esa spec. Formato del mensaje: `feat: cierra SPEC-00X <título breve>`. No mezclar varias specs en un mismo commit.

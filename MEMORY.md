@@ -20,6 +20,7 @@ Una spec cada vez, con puertas de aprobación:
 3. `/implement` o `/tdd` → 1–2 tareas por iteración, bloques de ~50 líneas con diff y aprobación.
 4. `/review` al cerrar cada spec.
 5. Tests y build en verde antes de abrir la siguiente.
+6. **Un commit por spec:** al cerrar cada spec, un único commit con sus cambios (`feat: cierra SPEC-00X <título breve>`). No se mezclan varias specs. (El primer commit agrupó SPEC-002 a SPEC-005; a partir de SPEC-006 se aplica esta regla.)
 
 ## Alcance Confirmado del MVP Ampliado
 

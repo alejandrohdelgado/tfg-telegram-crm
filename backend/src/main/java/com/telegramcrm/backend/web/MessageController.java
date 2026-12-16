@@ -2,6 +2,7 @@ package com.telegramcrm.backend.web;
 
 import com.telegramcrm.backend.domain.Message;
 import com.telegramcrm.backend.service.MessageService;
+import com.telegramcrm.backend.service.TelegramSendService;
 import com.telegramcrm.backend.web.dto.CreateMessageRequest;
 import com.telegramcrm.backend.web.dto.MessageResponse;
 import com.telegramcrm.backend.web.mapper.ConversationMapper;
@@ -26,9 +27,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class MessageController {
 
     private final MessageService messageService;
+    private final TelegramSendService telegramSendService;
 
-    public MessageController(MessageService messageService) {
+    public MessageController(
+            MessageService messageService,
+            TelegramSendService telegramSendService) {
         this.messageService = messageService;
+        this.telegramSendService = telegramSendService;
     }
 
     @GetMapping("/clients/{clientId}/messages")
@@ -52,5 +57,11 @@ public class MessageController {
     public MessageResponse markAsRead(@PathVariable UUID messageId) {
         return ConversationMapper.toMessageResponse(
                 messageService.markReadByAdvisor(messageId));
+    }
+
+    @PostMapping("/messages/{messageId}/retry")
+    public MessageResponse retry(@PathVariable UUID messageId) {
+        return ConversationMapper.toMessageResponse(
+                telegramSendService.retryManually(messageId));
     }
 }

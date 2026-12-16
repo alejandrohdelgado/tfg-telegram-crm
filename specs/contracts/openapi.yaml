@@ -10,9 +10,9 @@ info:
     - Errores en `application/problem+json` (RFC 7807), sin trazas internas.
     - El contenido de un mensaje se recorta y debe tener entre 1 y 4096 caracteres.
     - CORS limitado al origen configurado (por defecto `http://localhost:4200`).
-    - SSE en `GET /api/v1/events`: eventos `snapshot`, `message.created` y `message.read`.
+    - SSE en `GET /api/v1/events`: eventos `snapshot`, `message.created`, `message.read` y `message.delivery_changed`.
       Los eventos son efímeros; no hay replay ni `Last-Event-ID`.
-  version: 1.2.0
+  version: 1.3.0
 servers:
   - url: http://localhost:8080
     description: Backend local de desarrollo.
@@ -26,6 +26,8 @@ tags:
     description: Mensajes y estado de lectura.
   - name: Events
     description: Stream SSE de cambios en vivo.
+  - name: Webhook
+    description: Recepción de actualizaciones del bot dedicado.
 paths:
   /api/v1/health:
     get:
@@ -46,6 +48,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
+  /api/v1/telegram/webhook:
+    post:
+      tags: [Webhook]
+      summary: Recibir una actualización del webhook de Telegram
+      description: |
+        Recibe actualizaciones del bot dedicado. El secreto se valida mediante
+        `X-Telegram-Bot-Api-Secret-Token`. Las actualizaciones duplicadas son
+        idempotentes por `update_id`. Solo se procesan chats privados.
+      operationId: receiveTelegramWebhook
+      parameters:
+        - name: X-Telegram-Bot-Api-Secret-Token
+          in: header
+          required: true
+          schema:
+            type: string
+          description: Secreto compartido configurado en Telegram y en el backend.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelegramUpdate'
+      responses:
+        '200':
+          description: Actualización aceptada, ya procesada o ignorada por tipo/chat.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/messages/{messageId}/retry:
+    post:
+      tags: [Messages]
+      summary: Iniciar un nuevo ciclo de reintento
+      description: |
+        Solo admite mensajes `FAILED` enviados por el asesor. Conserva el mismo
+        mensaje y reinicia el contador de intentos hasta cinco.
+      operationId: retryAdvisorMessage
+      parameters:
+        - $ref: '#/components/parameters/MessageId'
+      responses:
+        '200':
+          description: Nuevo ciclo iniciado o reintento registrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /api/v1/events:
     get:
       tags: [Events]
@@ -58,6 +114,7 @@ paths:
 
         - `message.created`: mensaje confirmado, tanto de cliente como de asesor.
         - `message.read`: mensaje de cliente marcado como leído por primera vez.
+        - `message.delivery_changed`: cambio del estado de entrega de un mensaje.
 
         Los eventos no se persisten ni se reproducen y no se usa `Last-Event-ID`.
         Si la conexión se corta, el navegador reconecta y recibe un nuevo `snapshot`.
@@ -75,6 +132,10 @@ paths:
             $ref: '#/components/schemas/MessageEvent'
         message.read:
           description: Mensaje de cliente marcado como leído por primera vez.
+          data:
+            $ref: '#/components/schemas/MessageEvent'
+        message.delivery_changed:
+          description: Cambio confirmado del estado de entrega de un mensaje.
           data:
             $ref: '#/components/schemas/MessageEvent'
       responses:
@@ -231,6 +292,12 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
+    Unauthorized:
+      description: Secreto del webhook ausente o inválido.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
     Conflict:
       description: La operación no es aplicable al estado actual del recurso.
       content:
@@ -340,6 +407,36 @@ components:
           maxLength: 4096
           description: Texto del mensaje; se recorta antes de persistir.
           example: Hola, revisamos tu consulta esta tarde.
+    TelegramUpdate:
+      type: object
+      description: Actualización mínima aceptada del Bot API de Telegram.
+      required: [update_id]
+      properties:
+        update_id:
+          type: integer
+          format: int64
+          minimum: 0
+        message:
+          type: [object, 'null']
+          properties:
+            message_id:
+              type: integer
+              format: int64
+            date:
+              type: integer
+              format: int64
+            chat:
+              type: object
+              required: [id, type]
+              properties:
+                id:
+                  type: integer
+                  format: int64
+                type:
+                  type: string
+                  enum: [private, group, supergroup, channel]
+            text:
+              type: [string, 'null']
     SnapshotEvent:
       type: array
       description: Lista inicial de conversaciones, con el mismo orden que `GET /api/v1/clients`.
@@ -347,7 +444,7 @@ components:
         $ref: '#/components/schemas/ClientSummary'
     MessageEvent:
       type: object
-      description: Payload de los eventos `message.created` y `message.read`.
+      description: Payload de los eventos `message.created`, `message.read` y `message.delivery_changed`.
       required: [message, client]
       properties:
         message:

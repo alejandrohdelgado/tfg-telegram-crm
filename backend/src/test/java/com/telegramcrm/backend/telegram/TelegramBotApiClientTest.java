@@ -1,0 +1,132 @@
+package com.telegramcrm.backend.telegram;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+
+import com.telegramcrm.backend.config.TelegramProperties;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
+
+class TelegramBotApiClientTest {
+    private MockRestServiceServer server;
+    private TelegramBotApiClient client;
+
+    @BeforeEach
+    void setUp() {
+        RestClient.Builder builder = RestClient.builder();
+        server = MockRestServiceServer.bindTo(builder).build();
+        TelegramProperties properties = new TelegramProperties(
+                "123:test", "", "https://api.telegram.org",
+                "", "", "", 5, 1000, 60000);
+        client = new TelegramBotApiClient(properties, builder);
+    }
+
+    @Test
+    void sendsPlainTextAndParsesSuccessfulResponse() {
+        server.expect(requestTo(
+                        "https://api.telegram.org/bot123:test/sendMessage"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().json("""
+                        {"chat_id":42,"text":"Hola"}
+                        """))
+                .andRespond(withSuccess(
+                        """
+                        {"ok":true}
+                        """,
+                        MediaType.APPLICATION_JSON));
+
+        assertTrue(client.sendMessage(42, "Hola").ok());
+        server.verify();
+    }
+
+    @Test
+    void sendsWelcomeWithReplyKeyboard() {
+        server.expect(requestTo(
+                        "https://api.telegram.org/bot123:test/sendMessage"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().json("""
+                        {
+                          "chat_id": 42,
+                          "text": "Bienvenida",
+                          "reply_markup": {
+                            "keyboard": [
+                              ["Tengo una consulta"],
+                              ["Quiero hablar con el asesor"]
+                            ],
+                            "resize_keyboard": true,
+                            "one_time_keyboard": false
+                          }
+                        }
+                        """))
+                .andRespond(withSuccess("{\"ok\":true}", MediaType.APPLICATION_JSON));
+
+        assertTrue(client.sendWelcome(42, "Bienvenida").ok());
+        server.verify();
+    }
+
+    @Test
+    void registersCommands() {
+        server.expect(requestTo(
+                        "https://api.telegram.org/bot123:test/setMyCommands"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().json("""
+                        {"commands":[{"command":"start","description":"Iniciar"}]}
+                        """))
+                .andRespond(withSuccess("{\"ok\":true}", MediaType.APPLICATION_JSON));
+
+        assertTrue(client.setMyCommands(
+                java.util.List.of(java.util.Map.of(
+                        "command", "start", "description", "Iniciar"))).ok());
+        server.verify();
+    }
+
+    @Test
+    void registersWebhookWithSecretAndAllowedUpdates() {
+        server.expect(requestTo(
+                        "https://api.telegram.org/bot123:test/setWebhook"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().json("""
+                        {
+                          "url": "https://example.ngrok.app/api/v1/telegram/webhook",
+                          "secret_token": "webhook-secret",
+                          "allowed_updates": ["message"]
+                        }
+                        """))
+                .andRespond(withSuccess("{\"ok\":true}", MediaType.APPLICATION_JSON));
+
+        assertTrue(client.setWebhook(
+                "https://example.ngrok.app/api/v1/telegram/webhook",
+                "webhook-secret",
+                java.util.List.of("message")).ok());
+        server.verify();
+    }
+
+    @Test
+    void readsRetryAfterFromTelegramParameters() {
+        server.expect(requestTo(
+                        "https://api.telegram.org/bot123:test/sendMessage"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("""
+                        {
+                          "ok": false,
+                          "error_code": 429,
+                          "description": "Too Many Requests",
+                          "parameters": {"retry_after": 7}
+                        }
+                        """, MediaType.APPLICATION_JSON));
+
+        TelegramApiResponse response = client.sendMessage(42, "Hola");
+
+        assertEquals(429, response.errorCode());
+        assertEquals(7, response.parameters().retryAfter());
+        server.verify();
+    }
+}

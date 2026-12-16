@@ -3,6 +3,7 @@ package com.telegramcrm.backend.web.error;
 import com.telegramcrm.backend.exception.DuplicateClientException;
 import com.telegramcrm.backend.exception.ResourceNotFoundException;
 import com.telegramcrm.backend.exception.SnapshotUnavailableException;
+import com.telegramcrm.backend.exception.WebhookUnauthorizedException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.LinkedHashMap;
@@ -69,6 +70,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(IllegalStateException.class)
     ProblemDetail handleIllegalState(IllegalStateException ex, HttpServletRequest request) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(WebhookUnauthorizedException.class)
+    ProblemDetail handleWebhookUnauthorized(
+            WebhookUnauthorizedException ex, HttpServletRequest request) {
+        return build(HttpStatus.UNAUTHORIZED, ex.getMessage(), request);
     }
 
     @ExceptionHandler(SnapshotUnavailableException.class)

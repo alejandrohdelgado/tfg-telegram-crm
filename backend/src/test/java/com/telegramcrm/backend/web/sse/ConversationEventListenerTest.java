@@ -15,6 +15,7 @@ import com.telegramcrm.backend.service.ClientSummary;
 import com.telegramcrm.backend.service.event.ConversationEventBroadcaster;
 import com.telegramcrm.backend.service.event.ConversationEventPayloadService;
 import com.telegramcrm.backend.service.event.MessageCreatedEvent;
+import com.telegramcrm.backend.service.event.MessageDeliveryStatusChangedEvent;
 import com.telegramcrm.backend.service.event.MessageEventData;
 import com.telegramcrm.backend.service.event.MessageReadEvent;
 import com.telegramcrm.backend.service.event.SseEventNames;
@@ -89,6 +90,24 @@ class ConversationEventListenerTest {
         assertThatCode(() -> transactionTemplate.executeWithoutResult(
                 status -> publisher.publishEvent(new MessageCreatedEvent(messageId))))
                 .doesNotThrowAnyException();
+
+        verify(broadcaster, never()).broadcast(any(), any());
+    }
+
+    @Test
+    void committedDeliveryChangeBroadcastsDeliveryEvent() {
+        transactionTemplate.executeWithoutResult(
+                status -> publisher.publishEvent(new MessageDeliveryStatusChangedEvent(messageId)));
+
+        capturedPayload(SseEventNames.MESSAGE_DELIVERY_CHANGED);
+    }
+
+    @Test
+    void rolledBackDeliveryChangeDoesNotBroadcast() {
+        transactionTemplate.executeWithoutResult(status -> {
+            publisher.publishEvent(new MessageDeliveryStatusChangedEvent(messageId));
+            status.setRollbackOnly();
+        });
 
         verify(broadcaster, never()).broadcast(any(), any());
     }

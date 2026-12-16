@@ -1,0 +1,117 @@
+package com.telegramcrm.backend.web.telegram;
+
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.telegramcrm.backend.config.TelegramProperties;
+import com.telegramcrm.backend.service.TelegramMessageService;
+import com.telegramcrm.backend.service.TelegramUpdateService;
+import com.telegramcrm.backend.telegram.TelegramIncomingMessage;
+import com.telegramcrm.backend.telegram.TelegramProfile;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+@WebMvcTest(TelegramWebhookController.class)
+@EnableConfigurationProperties(TelegramProperties.class)
+@TestPropertySource(properties = "app.telegram.webhook-secret=test-secret")
+class TelegramWebhookControllerTest {
+
+    private static final String SECRET_HEADER = "X-Telegram-Bot-Api-Secret-Token";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private TelegramUpdateService updateService;
+
+    @MockitoBean
+    private TelegramMessageService messageService;
+
+    @Test
+    void rejectsMissingSecret() throws Exception {
+        mockMvc.perform(post("/api/v1/telegram/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"update_id\":1}"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(updateService);
+    }
+
+    @Test
+    void rejectsWrongSecret() throws Exception {
+        mockMvc.perform(post("/api/v1/telegram/webhook")
+                        .header(SECRET_HEADER, "wrong")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"update_id\":1}"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(updateService);
+    }
+
+    @Test
+    void duplicateUpdateReturnsOkWithoutReprocessing() throws Exception {
+        when(updateService.claim(10L)).thenReturn(false);
+
+        mockMvc.perform(post("/api/v1/telegram/webhook")
+                        .header(SECRET_HEADER, "test-secret")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"update_id":10,"message":{"chat":{"id":7,"type":"private"},"text":"Hola"}}
+                                """))
+                .andExpect(status().isOk());
+        verify(updateService, never()).markProcessed(anyLong(), anyString());
+    }
+
+    @Test
+    void ignoresUpdatesFromNonPrivateChats() throws Exception {
+        when(updateService.claim(11L)).thenReturn(true);
+
+        mockMvc.perform(post("/api/v1/telegram/webhook")
+                        .header(SECRET_HEADER, "test-secret")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"update_id":11,"message":{"chat":{"id":7,"type":"group"},"text":"Hola"}}
+                                """))
+                .andExpect(status().isOk());
+        verify(updateService).markProcessed(11L, "IGNORED");
+    }
+
+    @Test
+    void acceptsPrivateTextUpdate() throws Exception {
+        when(updateService.claim(12L)).thenReturn(true);
+
+        mockMvc.perform(post("/api/v1/telegram/webhook")
+                        .header(SECRET_HEADER, "test-secret")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"update_id":12,"message":{"chat":{"id":7,"type":"private"},
+                                 "from":{"first_name":"Ana","last_name":"López","username":"ana"},
+                                 "text":"Hola"}}
+                                """))
+                .andExpect(status().isOk());
+        verify(messageService).handle(12L, new TelegramIncomingMessage(
+                7L, "Hola", new TelegramProfile("Ana", "López", "ana")));
+    }
+
+    @Test
+    void rejectsUpdateWithoutUpdateId() throws Exception {
+        mockMvc.perform(post("/api/v1/telegram/webhook")
+                        .header(SECRET_HEADER, "test-secret")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+        verifyNoInteractions(updateService);
+    }
+}

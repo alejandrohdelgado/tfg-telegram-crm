@@ -126,9 +126,11 @@ class MessageServiceTest {
         // El contrato ordena por createdAt y, a igualdad, por id. Tres altas
         // consecutivas pueden compartir microsegundo, por lo que no se exige
         // el orden de inserción sino el orden determinista del contrato.
+        // PostgreSQL ordena uuid por bytes sin signo; el hex de toString()
+        // reproduce ese orden, mientras UUID.compareTo compara con signo.
         Comparator<Message> contractOrder = Comparator
                 .comparing(Message::getCreatedAt)
-                .thenComparing(Message::getId);
+                .thenComparing(message -> message.getId().toString());
         assertThat(conversation).isSortedAccordingTo(contractOrder);
     }
 

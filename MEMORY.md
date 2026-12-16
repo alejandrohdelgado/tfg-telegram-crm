@@ -1,14 +1,15 @@
 ﻿# Memoria Viva - Pre-Proyecto Investigación Telegram
 
-> Última actualización: 2026-12-03
+> Última actualización: 2026-12-16
 
 ## Estado Actual
 
-- **SPEC-001, SPEC-002, SPEC-003 y SPEC-004:** implementadas.
+- **SPEC-001 a SPEC-006:** implementadas.
 - **SPEC-004 (API REST):** cerrada (T01–T09: contrato, DTOs, errores, health, listado, conversación, alta, lectura y CORS). 61 tests en verde.
 - **SPEC-005 (SSE):** cerrada (T01–T10: contrato 1.2.0, eventos, payload, suscriptor, broadcaster, endpoint con snapshot, listener after-commit, latido/ciclo de vida e integración real con dos pestañas). 95 tests en verde.
-- **SPEC-006 a SPEC-015:** sin documentar; se abrirán una a una.
-- **Código:** backend con la API REST completa de Fase 1 (CORS restringido por propiedad incluido).
+- **SPEC-006 (Webhook y onboarding):** cerrada (T01–T14: contrato 1.3.0, idempotencia, webhook, onboarding, mensajes entrantes, tipos no soportados, envío saliente, reintentos, SSE de entrega y prueba de integración). 137 tests en verde.
+- **SPEC-007 a SPEC-015:** sin documentar; se abrirán una a una.
+- **Código:** backend con la API REST, SSE y el webhook de Telegram de Fase 1; el frontend queda para SPEC-007.
 - **Alcance:** MVP ampliado en dos fases. Ya no es solo texto: incluye Business Bots, botones, medios, checklists, encuestas, rich messages, ediciones/borrados/reacciones y expedientes internos.
 
 ## Método de Trabajo
@@ -30,7 +31,7 @@ Una spec cada vez, con puertas de aprobación:
 |---|---|---|
 | 004 | API REST de conversaciones y mensajes (solo texto) | ✅ Implementada (T01–T09) |
 | 005 | SSE para actualizar el panel | ✅ Implementada (T01–T10) |
-| 006 | Webhook + bienvenida mascarada + teclado de respuestas + comandos registrados | ⏳ Sin documentar |
+| 006 | Webhook + bienvenida + teclado de respuestas + comandos + envío/reintentos | ✅ Implementada (T01–T14) |
 | 007 | Frontend contra API y SSE | ⏳ Sin documentar |
 | 008 | E2E base + hardening mínimo | ⏳ Sin documentar |
 
@@ -116,7 +117,42 @@ Con PostgreSQL arriba y el backend en marcha (`cd backend; .\mvnw.cmd spring-boo
    curl.exe -X PATCH http://localhost:8080/api/v1/messages/<MESSAGE_ID>/read
    ```
 
-Nota: hasta SPEC-006 no hay endpoint para simular la entrada de un mensaje de cliente. Ese caso (y la lectura idempotente) queda cubierto por `SseIntegrationTest`.
+Nota: el webhook de Telegram ya incorpora mensajes de cliente (SPEC-006); la lectura idempotente sigue cubierta por `SseIntegrationTest`.
+
+## Registro del Bot de Telegram
+
+Prerrequisitos: bot creado en BotFather, backend en marcha y túnel ngrok
+apuntando al puerto 8080 (`ngrok http 8080`).
+
+1. Guardar en `.env` el token y un secreto propio:
+   ```text
+   TELEGRAM_BOT_TOKEN=<token del bot>
+   TELEGRAM_WEBHOOK_SECRET=<secreto inventado, sin espacios>
+   ```
+
+2. Registrar el webhook (repetir cada vez que cambie la URL de ngrok):
+   ```powershell
+   curl.exe "https://api.telegram.org/bot<BOT_TOKEN>/setWebhook" `
+     -H "Content-Type: application/json" `
+     -d "{\"url\":\"<NGROK_URL>/api/v1/telegram/webhook\",\"secret_token\":\"<WEBHOOK_SECRET>\",\"allowed_updates\":[\"message\"]}"
+   ```
+
+3. Registrar el menú de comandos:
+   ```powershell
+   curl.exe "https://api.telegram.org/bot<BOT_TOKEN>/setMyCommands" `
+     -H "Content-Type: application/json" `
+     -d "{\"commands\":[{\"command\":\"start\",\"description\":\"Iniciar conversación\"}]}"
+   ```
+
+4. Comprobar el estado:
+   ```powershell
+   curl.exe "https://api.telegram.org/bot<BOT_TOKEN>/getWebhookInfo"
+   ```
+
+La respuesta esperada de `setWebhook` y `setMyCommands` es `{"ok":true,...}`.
+Si ngrok reinicia y cambia la URL, el webhook anterior deja de recibir mensajes:
+hay que repetir el paso 2. Telegram reintenta las entregas fallidas, y el
+backend las deduplica por `update_id`.
 
 ## Cómo Retomar una Sesión
 
@@ -138,4 +174,6 @@ Comandos:
 - Los `spec.md`/`plan.md` de 001–003 tienen mojibake; normalizar cuando se toquen.
 - `GlobalExceptionHandler` convierte errores MVC no mapeados (405 método no permitido, 415 contenido no soportado) en 500; valorar handlers específicos si el panel los necesita.
 - Los medios y el acceso Business implican RGPD: en el prototipo solo datos sintéticos.
+- `MessageRetryState` usa `String` para los estados; valorar un enum si crece.
+- Hay campos DTO de Telegram reservados para specs posteriores (`message_id`, `date`) y `receivedAt` para auditoría; no son código muerto.
 - La Mini App queda documentada como línea futura, no implementada.

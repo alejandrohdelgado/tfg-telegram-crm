@@ -1,14 +1,17 @@
 package com.telegramcrm.backend;
 
 import com.telegramcrm.backend.config.SseProperties;
+import com.telegramcrm.backend.config.TelegramProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication
-@EnableConfigurationProperties(SseProperties.class)
+@EnableConfigurationProperties({SseProperties.class, TelegramProperties.class})
 @EnableScheduling
+@EnableAsync
 public class BackendApplication {
 
     public static void main(String[] args) {

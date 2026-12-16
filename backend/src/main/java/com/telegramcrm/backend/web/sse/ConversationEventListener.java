@@ -3,6 +3,7 @@ package com.telegramcrm.backend.web.sse;
 import com.telegramcrm.backend.service.event.ConversationEventBroadcaster;
 import com.telegramcrm.backend.service.event.ConversationEventPayloadService;
 import com.telegramcrm.backend.service.event.MessageCreatedEvent;
+import com.telegramcrm.backend.service.event.MessageDeliveryStatusChangedEvent;
 import com.telegramcrm.backend.service.event.MessageEventData;
 import com.telegramcrm.backend.service.event.MessageReadEvent;
 import com.telegramcrm.backend.service.event.SseEventNames;
@@ -43,6 +44,11 @@ public class ConversationEventListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onMessageRead(MessageReadEvent event) {
         broadcast(SseEventNames.MESSAGE_READ, event.messageId());
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onDeliveryChanged(MessageDeliveryStatusChangedEvent event) {
+        broadcast(SseEventNames.MESSAGE_DELIVERY_CHANGED, event.messageId());
     }
 
     private void broadcast(String eventName, UUID messageId) {

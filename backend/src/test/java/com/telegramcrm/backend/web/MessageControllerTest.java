@@ -20,6 +20,7 @@ import com.telegramcrm.backend.domain.MessageDeliveryStatus;
 import com.telegramcrm.backend.domain.MessageSender;
 import com.telegramcrm.backend.exception.ResourceNotFoundException;
 import com.telegramcrm.backend.service.MessageService;
+import com.telegramcrm.backend.service.TelegramSendService;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -47,6 +48,9 @@ class MessageControllerTest {
 
     @MockitoBean
     private MessageService messageService;
+
+    @MockitoBean
+    private TelegramSendService telegramSendService;
 
     @Test
     void listsConversationWithContractFields() throws Exception {
@@ -196,6 +200,18 @@ class MessageControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail")
                         .value("El parámetro 'messageId' tiene un formato inválido"));
+    }
+
+    @Test
+    void retriesFailedMessage() throws Exception {
+        when(telegramSendService.retryManually(MESSAGE_ID))
+                .thenReturn(message(MessageSender.ADVISOR, MessageDeliveryStatus.PENDING));
+
+        mockMvc.perform(post("/api/v1/messages/{messageId}/retry", MESSAGE_ID))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deliveryStatus").value("PENDING"));
+
+        verify(telegramSendService).retryManually(MESSAGE_ID);
     }
 
     private Message message(MessageSender sender, MessageDeliveryStatus status) {

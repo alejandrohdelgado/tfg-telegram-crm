@@ -1,5 +1,6 @@
 package com.telegramcrm.backend.telegram;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
@@ -8,11 +9,14 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import com.telegramcrm.backend.config.TelegramProperties;
+import java.net.ServerSocket;
+import java.net.Socket;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
 class TelegramBotApiClientTest {
@@ -25,7 +29,7 @@ class TelegramBotApiClientTest {
         server = MockRestServiceServer.bindTo(builder).build();
         TelegramProperties properties = new TelegramProperties(
                 "123:test", "", "https://api.telegram.org",
-                "", "", "", 5, 1000, 60000);
+                "", "", "", 5, 1000, 60000, 1000, 1000);
         client = new TelegramBotApiClient(properties, builder);
     }
 
@@ -128,5 +132,29 @@ class TelegramBotApiClientTest {
         assertEquals(429, response.errorCode());
         assertEquals(7, response.parameters().retryAfter());
         server.verify();
+    }
+
+    @Test
+    void timesOutWhenTelegramDoesNotRespond() throws Exception {
+        try (ServerSocket serverSocket = new ServerSocket(0)) {
+            Thread acceptor = new Thread(() -> {
+                try (Socket ignored = serverSocket.accept()) {
+                    Thread.sleep(1000);
+                } catch (Exception ignored) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+            acceptor.setDaemon(true);
+            acceptor.start();
+
+            TelegramProperties properties = new TelegramProperties(
+                    "123:test", "", "http://localhost:" + serverSocket.getLocalPort(),
+                    "", "", "", 5, 1000, 60000, 1000, 200);
+            TelegramBotApiClient slowClient =
+                    new TelegramBotApiClient(properties, RestClient.builder());
+
+            assertThatThrownBy(() -> slowClient.sendMessage(42, "Hola"))
+                    .isInstanceOf(ResourceAccessException.class);
+        }
     }
 }

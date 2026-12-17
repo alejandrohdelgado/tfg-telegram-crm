@@ -33,7 +33,9 @@ graph LR
 | 005 | SSE | Eventos en vivo | 004 | M | ✅ Implementada |
 | 006 | Webhook + onboarding | Texto, `/start`, teclado, comandos, envío saliente y reintentos | 003/004 | M | ✅ Implementada |
 | 007 | Frontend | HttpClient + EventSource, sin mocks | 004–006 | M–L | ✅ Implementada |
-| 008 | E2E base | Prueba real y hardening mínimo | todas | S–M | ⏳ |
+| 008 | E2E base | Prueba real y hardening mínimo | todas | S–M | ✅ Implementada |
+
+> Fase 1 cerrada el 2026-12-17 tras el E2E manual E1–E10.
 
 ### Fase 2 — Canal avanzado
 

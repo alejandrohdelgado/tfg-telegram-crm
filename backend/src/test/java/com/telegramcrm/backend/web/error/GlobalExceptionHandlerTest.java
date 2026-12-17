@@ -116,6 +116,25 @@ class GlobalExceptionHandlerTest {
                 .andExpect(content().string(not(containsString("at com.telegramcrm"))));
     }
 
+    @Test
+    void unsupportedMethodReturns405() throws Exception {
+        mockMvc.perform(get("/errors/validation"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.title").value("Method Not Allowed"))
+                .andExpect(jsonPath("$.detail").value("El método HTTP no está soportado"))
+                .andExpect(jsonPath("$.instance").value("/errors/validation"));
+    }
+
+    @Test
+    void unsupportedMediaTypeReturns415() throws Exception {
+        mockMvc.perform(post("/errors/validation")
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("hola"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.title").value("Unsupported Media Type"))
+                .andExpect(jsonPath("$.detail").value("El tipo de contenido no está soportado"));
+    }
+
     @RestController
     static class ThrowingController {
 

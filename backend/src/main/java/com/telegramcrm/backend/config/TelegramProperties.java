@@ -12,5 +12,7 @@ public record TelegramProperties(
         String unsupportedMessage,
         int retryMaxAttempts,
         long retryInitialDelayMs,
-        long retryMaxDelayMs) {
+        long retryMaxDelayMs,
+        long connectTimeoutMs,
+        long readTimeoutMs) {
 }

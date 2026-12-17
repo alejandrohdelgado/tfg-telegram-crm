@@ -1,15 +1,16 @@
 ﻿# Memoria Viva - Pre-Proyecto Investigación Telegram
 
-> Última actualización: 2026-12-16
+> Última actualización: 2026-12-17
 
 ## Estado Actual
 
-- **SPEC-001 a SPEC-006:** implementadas.
+- **SPEC-001 a SPEC-007:** implementadas.
 - **SPEC-004 (API REST):** cerrada (T01–T09: contrato, DTOs, errores, health, listado, conversación, alta, lectura y CORS). 61 tests en verde.
 - **SPEC-005 (SSE):** cerrada (T01–T10: contrato 1.2.0, eventos, payload, suscriptor, broadcaster, endpoint con snapshot, listener after-commit, latido/ciclo de vida e integración real con dos pestañas). 95 tests en verde.
 - **SPEC-006 (Webhook y onboarding):** cerrada (T01–T14: contrato 1.3.0, idempotencia, webhook, onboarding, mensajes entrantes, tipos no soportados, envío saliente, reintentos, SSE de entrega y prueba de integración). 137 tests en verde.
-- **SPEC-007 a SPEC-015:** sin documentar; se abrirán una a una.
-- **Código:** backend con la API REST, SSE y el webhook de Telegram de Fase 1; el frontend queda para SPEC-007.
+- **SPEC-007 (Frontend):** cerrada (T01–T09: modelos, cliente HTTP, reducers, store, SSE, integración, rediseño editorial y accesibilidad). 47 tests de frontend en verde.
+- **SPEC-008 a SPEC-015:** sin documentar; se abrirán una a una.
+- **Código:** backend con la API REST, SSE y el webhook de Telegram de Fase 1, y frontend Angular conectado a la API y al SSE.
 - **Alcance:** MVP ampliado en dos fases. Ya no es solo texto: incluye Business Bots, botones, medios, checklists, encuestas, rich messages, ediciones/borrados/reacciones y expedientes internos.
 
 ## Método de Trabajo
@@ -32,7 +33,7 @@ Una spec cada vez, con puertas de aprobación:
 | 004 | API REST de conversaciones y mensajes (solo texto) | ✅ Implementada (T01–T09) |
 | 005 | SSE para actualizar el panel | ✅ Implementada (T01–T10) |
 | 006 | Webhook + bienvenida + teclado de respuestas + comandos + envío/reintentos | ✅ Implementada (T01–T14) |
-| 007 | Frontend contra API y SSE | ⏳ Sin documentar |
+| 007 | Frontend contra API y SSE | ✅ Implementada (T01–T09) |
 | 008 | E2E base + hardening mínimo | ⏳ Sin documentar |
 
 ### Fase 2 — Canal avanzado

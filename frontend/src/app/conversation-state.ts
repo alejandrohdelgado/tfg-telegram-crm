@@ -1,85 +1,104 @@
-import { ChatMessage, ClientConversation } from './conversation';
+import { PanelClient, PanelMessage } from './conversation';
 
-export function hasUnreadConversations(
-  conversations: readonly Pick<ClientConversation, 'hasUnreadMessages'>[],
-): boolean {
-  return conversations.some((conversation) => conversation.hasUnreadMessages);
+export interface PanelState {
+  clients: readonly PanelClient[];
+  selectedClientId: string | null;
+  messages: readonly PanelMessage[];
 }
 
-export function markConversationAsRead(
-  conversations: readonly ClientConversation[],
-  conversationId: string,
-): ClientConversation[] {
-  return conversations.map((conversation) =>
-    conversation.id === conversationId
-      ? { ...conversation, hasUnreadMessages: false }
-      : conversation,
-  );
+export function applySnapshot(
+  state: PanelState,
+  clients: readonly PanelClient[],
+): PanelState {
+  return { ...state, clients: [...clients] };
 }
 
-export interface ConversationPanelState {
-  selectedConversationId: string | null;
-  conversations: readonly ClientConversation[];
-}
-
-export function selectConversation(
-  state: ConversationPanelState,
-  conversationId: string,
-): ConversationPanelState {
+export function applyMessageCreated(
+  state: PanelState,
+  client: PanelClient,
+  message: PanelMessage,
+): PanelState {
   return {
     ...state,
-    selectedConversationId: conversationId,
-    conversations: markConversationAsRead(state.conversations, conversationId),
+    clients: upsertClient(state.clients, client),
+    messages:
+      state.selectedClientId === message.clientId
+        ? upsertMessage(state.messages, message)
+        : state.messages,
   };
 }
 
-export function receiveIncomingMessage(
-  state: ConversationPanelState,
-  conversationId: string,
-  message: ChatMessage,
-): ConversationPanelState {
+export function applyMessageRead(
+  state: PanelState,
+  client: PanelClient,
+  message: PanelMessage,
+): PanelState {
   return {
     ...state,
-    conversations: state.conversations.map((conversation) =>
-      conversation.id === conversationId
-        ? {
-            ...conversation,
-            messages: [...conversation.messages, message],
-            hasUnreadMessages: state.selectedConversationId !== conversationId,
-          }
-        : conversation,
+    clients: upsertClient(state.clients, client),
+    messages: state.messages.map((current) =>
+      current.id === message.id ? message : current,
     ),
   };
 }
 
-export function sendAdvisorMessage(
-  state: ConversationPanelState,
-  messageId: string,
-  text: string,
-): ConversationPanelState {
-  const normalizedText = text.trim();
-  const conversationId = state.selectedConversationId;
-
-  if (
-    !normalizedText ||
-    !conversationId ||
-    !state.conversations.some((conversation) => conversation.id === conversationId)
-  ) {
-    return state;
-  }
-
-  const message: ChatMessage = {
-    id: messageId,
-    text: normalizedText,
-    sender: 'advisor',
-  };
-
+export function applyDeliveryChanged(
+  state: PanelState,
+  client: PanelClient,
+  message: PanelMessage,
+): PanelState {
   return {
     ...state,
-    conversations: state.conversations.map((conversation) =>
-      conversation.id === conversationId
-        ? { ...conversation, messages: [...conversation.messages, message] }
-        : conversation,
+    clients: upsertClient(state.clients, client),
+    messages: state.messages.map((current) =>
+      current.id === message.id ? message : current,
     ),
   };
+}
+
+export function applyMessage(
+  state: PanelState,
+  message: PanelMessage,
+): PanelState {
+  return {
+    ...state,
+    messages:
+      state.selectedClientId === message.clientId
+        ? upsertMessage(state.messages, message)
+        : state.messages,
+  };
+}
+
+function upsertClient(
+  clients: readonly PanelClient[],
+  client: PanelClient,
+): PanelClient[] {
+  return sortClients([
+    ...clients.filter((current) => current.id !== client.id),
+    client,
+  ]);
+}
+
+function upsertMessage(
+  messages: readonly PanelMessage[],
+  message: PanelMessage,
+): PanelMessage[] {
+  return [
+    ...messages.filter((current) => current.id !== message.id),
+    message,
+  ].sort(compareMessages);
+}
+
+function sortClients(clients: readonly PanelClient[]): PanelClient[] {
+  return [...clients].sort((a, b) => {
+    if (a.lastMessageAt === b.lastMessageAt) return a.id.localeCompare(b.id);
+    if (a.lastMessageAt === null) return 1;
+    if (b.lastMessageAt === null) return -1;
+    return b.lastMessageAt.localeCompare(a.lastMessageAt);
+  });
+}
+
+function compareMessages(a: PanelMessage, b: PanelMessage): number {
+  const byDate = a.createdAt.localeCompare(b.createdAt);
+  return byDate !== 0 ? byDate : a.id.localeCompare(b.id);
 }

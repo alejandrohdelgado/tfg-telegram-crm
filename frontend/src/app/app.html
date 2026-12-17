@@ -1,72 +1,148 @@
-<header class="topbar">
-  <button
-    class="menu-toggle"
-    type="button"
-    [attr.aria-label]="conversationStore.hasUnreadConversations()
-      ? 'Mostrar u ocultar lista de clientes. Hay mensajes sin leer'
-      : 'Mostrar u ocultar lista de clientes'"
-    [attr.aria-expanded]="menuOpen()"
-    (click)="toggleMenu()"
-  >
-    <span aria-hidden="true">☰</span>
-    @if (conversationStore.hasUnreadConversations()) {
-      <span class="unread-dot" aria-hidden="true"></span>
-    }
-  </button>
-  <h1>Panel de conversaciones</h1>
-</header>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">A</span>
+      <div class="brand-text">
+        <h1>Panel de asesoría</h1>
+        <p>Conversaciones de Telegram</p>
+      </div>
+    </div>
+    <span class="unread-pill" aria-live="polite">
+      {{ unreadTotal() }} sin leer
+    </span>
+  </header>
 
-@if (menuOpen()) {
-  <nav class="client-menu" aria-label="Lista de clientes">
-    <h2>Clientes</h2>
-    <ul>
-      @for (conversation of conversationStore.conversations(); track conversation.id) {
-        <li>
+  @if (store.errorMessage(); as error) {
+    <div class="error-banner" role="alert">
+      <span>{{ error }}</span>
+      <button type="button" class="retry-button" (click)="reload()">
+        Reintentar
+      </button>
+    </div>
+  }
+
+  <div class="workspace" [class.show-conversation]="showConversation()">
+    <aside class="client-panel" aria-label="Conversaciones">
+      <div class="panel-heading">
+        <h2>Clientes</h2>
+        <button
+          type="button"
+          class="icon-button"
+          aria-label="Recargar conversaciones"
+          (click)="reload()"
+        >
+          ↻
+        </button>
+      </div>
+
+      @if (store.isLoading() && !store.clients().length) {
+        <p class="state" role="status">Cargando conversaciones…</p>
+      } @else if (!store.clients().length) {
+        <p class="state">Todavía no hay conversaciones.</p>
+      } @else {
+        <ul class="client-list">
+          @for (client of store.clients(); track client.id) {
+            <li>
+              <button
+                type="button"
+                class="client-item"
+                [class.active]="client.id === store.selectedClientId()"
+                [attr.aria-current]="client.id === store.selectedClientId() ? 'true' : null"
+                [attr.aria-label]="client.unreadCount
+                  ? client.name + ', ' + client.unreadCount + ' mensajes sin leer'
+                  : client.name"
+                (click)="selectClient(client.id)"
+              >
+                <span class="avatar" aria-hidden="true">{{ initials(client.name) }}</span>
+                <span class="client-meta">
+                  <strong>{{ client.name }}</strong>
+                  <small>
+                    {{ client.lastMessageAt ? (client.lastMessageAt | date: 'short') : 'Sin mensajes' }}
+                  </small>
+                </span>
+                @if (client.unreadCount) {
+                  <span class="badge">{{ client.unreadCount }}</span>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </aside>
+
+    <section class="conversation-panel" aria-label="Conversación">
+      @if (store.selectedClient(); as client) {
+        <header class="conversation-header">
           <button
             type="button"
-            class="client-choice"
-            [attr.aria-label]="conversation.hasUnreadMessages
-              ? conversation.clientName + ', mensajes sin leer'
-              : conversation.clientName"
-            (click)="selectClient(conversation.id)"
+            class="icon-button back-button"
+            aria-label="Volver a la lista de clientes"
+            (click)="showConversation.set(false)"
           >
-            {{ conversation.clientName }}
-            @if (conversation.hasUnreadMessages) {
-              <span class="unread-dot" aria-hidden="true"></span>
-            }
+            ←
           </button>
-        </li>
-      }
-    </ul>
-  </nav>
-}
+          <div>
+            <h2>{{ client.name }}</h2>
+            <p>Canal de Telegram</p>
+          </div>
+        </header>
 
-<main class="conversation-content">
-  @if (conversationStore.selectedConversation(); as conversation) {
-    <section aria-label="Historial de conversación">
-      <h2>{{ conversation.clientName }}</h2>
-      <ul #messageList class="message-list">
-        @for (message of conversation.messages; track message.id) {
-          <li [attr.data-sender]="message.sender">
-            <strong>{{ message.sender === 'client' ? 'Cliente' : 'Asesor' }}:</strong>
-            {{ message.text }}
-          </li>
+        @if (store.isLoading()) {
+          <p class="state" role="status">Cargando mensajes…</p>
+        } @else if (!store.messages().length) {
+          <p class="state">Aún no hay mensajes en esta conversación.</p>
+        } @else {
+          <ul #messageList class="message-list">
+            @for (message of store.messages(); track message.id) {
+              <li class="message" [attr.data-sender]="message.sender">
+                <div class="bubble">
+                  <p>{{ message.text }}</p>
+                  <footer>
+                    <time>{{ message.createdAt | date: 'shortTime' }}</time>
+                    @if (message.sender === 'advisor') {
+                      <span class="status" [attr.data-status]="message.deliveryStatus">
+                        {{ statusLabel(message.deliveryStatus) }}
+                      </span>
+                      @if (message.deliveryStatus === 'FAILED') {
+                        <button
+                          type="button"
+                          class="link-button retry-message"
+                          [attr.aria-label]="'Reintentar envío del mensaje: ' + message.text"
+                          (click)="retry(message)"
+                        >
+                          Reintentar
+                        </button>
+                      }
+                    }
+                  </footer>
+                </div>
+              </li>
+            }
+          </ul>
         }
-      </ul>
-      <form class="message-composer" (submit)="sendMessage($event)">
-        <label for="message-draft">Mensaje</label>
-        <textarea
-          id="message-draft"
-          [value]="messageDraft()"
-          (input)="updateMessageDraft($event)"
-          (keydown)="handleComposerKeydown($event)"
-        ></textarea>
-        <button type="submit" [disabled]="!messageDraft().trim()">
-          Enviar
-        </button>
-      </form>
+
+        <form class="composer" (submit)="send($event)">
+          <label for="message-draft">Mensaje</label>
+          <textarea
+            id="message-draft"
+            maxlength="4096"
+            [value]="draft()"
+            (input)="updateDraft($event)"
+            (keydown)="handleComposerKeydown($event)"
+          ></textarea>
+          <div class="composer-actions">
+            <span class="counter">{{ draft().length }}/4096</span>
+            <button type="submit" [disabled]="!canSend()">
+              {{ sending() ? 'Enviando…' : 'Enviar' }}
+            </button>
+          </div>
+        </form>
+      } @else {
+        <div class="empty-conversation">
+          <h2>Selecciona una conversación</h2>
+          <p>Elige un cliente de la lista para leer y responder.</p>
+        </div>
+      }
     </section>
-  } @else {
-    <p>Selecciona un cliente para ver la conversación.</p>
-  }
-</main>
+  </div>
+</div>

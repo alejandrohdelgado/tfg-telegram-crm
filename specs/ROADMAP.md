@@ -1,6 +1,6 @@
 # ROADMAP — MVP Ampliado (Panel Telegram de Asesoría)
 
-> Última actualización: 2026-12-16
+> Última actualización: 2026-12-17
 > Planificación incremental: solo se documenta la spec en curso.
 
 ## 1. Objetivo
@@ -32,7 +32,7 @@ graph LR
 | 004 | API REST | Endpoints de clientes, mensajes, lectura, health | 003 | S–M | ✅ Implementada |
 | 005 | SSE | Eventos en vivo | 004 | M | ✅ Implementada |
 | 006 | Webhook + onboarding | Texto, `/start`, teclado, comandos, envío saliente y reintentos | 003/004 | M | ✅ Implementada |
-| 007 | Frontend | HttpClient + EventSource, sin mocks | 004–006 | M–L | ⏳ |
+| 007 | Frontend | HttpClient + EventSource, sin mocks | 004–006 | M–L | ✅ Implementada |
 | 008 | E2E base | Prueba real y hardening mínimo | todas | S–M | ⏳ |
 
 ### Fase 2 — Canal avanzado

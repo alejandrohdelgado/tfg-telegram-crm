@@ -1,0 +1,28 @@
+import { ClientSummaryResponse, MessageResponse } from './api-models';
+import { MessageSender, PanelClient, PanelMessage } from '../conversation';
+
+const SENDER_BY_API: Record<MessageResponse['sender'], MessageSender> = {
+  CLIENT: 'client',
+  ADVISOR: 'advisor',
+};
+
+export function toPanelClient(response: ClientSummaryResponse): PanelClient {
+  return {
+    id: response.id,
+    name: response.name,
+    unreadCount: response.unreadCount,
+    lastMessageAt: response.lastMessageAt,
+  };
+}
+
+export function toPanelMessage(response: MessageResponse): PanelMessage {
+  return {
+    id: response.id,
+    clientId: response.clientId,
+    text: response.content,
+    sender: SENDER_BY_API[response.sender],
+    deliveryStatus: response.deliveryStatus,
+    readByAdvisor: response.readByAdvisor,
+    createdAt: response.createdAt,
+  };
+}

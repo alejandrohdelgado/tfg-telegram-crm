@@ -1,14 +1,20 @@
 export type MessageSender = 'client' | 'advisor';
 
-export interface ChatMessage {
+export type DeliveryStatus = 'PENDING' | 'SENT' | 'DELIVERED' | 'FAILED' | 'READ';
+
+export interface PanelClient {
   id: string;
-  text: string;
-  sender: MessageSender;
+  name: string;
+  unreadCount: number;
+  lastMessageAt: string | null;
 }
 
-export interface ClientConversation {
+export interface PanelMessage {
   id: string;
-  clientName: string;
-  messages: readonly ChatMessage[];
-  hasUnreadMessages: boolean;
+  clientId: string;
+  text: string;
+  sender: MessageSender;
+  deliveryStatus: DeliveryStatus;
+  readByAdvisor: boolean;
+  createdAt: string;
 }

@@ -1,6 +1,76 @@
-/* You can add global styles to this file, and also import other style files */
+:root {
+  color-scheme: light;
 
-html, body {
+  /* Superficies: marfil cálido, sin amarillear */
+  --canvas: #f4f1ea;
+  --surface: #fffdf9;
+  --surface-raised: #ffffff;
+  --border: #ddd6c8;
+  --border-strong: #c9c0ae;
+
+  /* Tinta */
+  --ink: #1f2a26;
+  --ink-muted: #5d6b64;
+  --ink-faint: #8a958f;
+
+  /* Marca: verde botella oscuro, AA sobre marfil */
+  --brand: #1f5138;
+  --brand-strong: #153d29;
+  --brand-soft: #e4ede6;
+  --on-brand: #ffffff;
+
+  /* Estados: separados del acento de marca */
+  --state-urgent: #9b2c2c;
+  --state-urgent-soft: #f7e7e5;
+  --state-pending: #8a5a00;
+  --state-pending-soft: #f8efdc;
+  --state-resolved: #2f6b45;
+  --state-resolved-soft: #e4f0e8;
+  --state-neutral: #4f5d57;
+
+  /* Tipografía: serif solo para títulos y cifras destacadas */
+  --font-display: Georgia, 'Times New Roman', serif;
+  --font-body: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+
+  /* Espaciado, radios y sombras */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --shadow-soft: 0 1px 2px rgba(31, 42, 38, 0.06),
+    0 8px 24px rgba(31, 42, 38, 0.06);
+}
+
+/* Para un futuro modo oscuro basta redefinir estos tokens. */
+
+html,
+body {
   margin: 0;
   padding: 0;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+button,
+textarea {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }

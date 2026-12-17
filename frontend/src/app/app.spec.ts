@@ -1,201 +1,201 @@
 import { TestBed } from '@angular/core/testing';
+import { computed, signal } from '@angular/core';
+import { of } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
+import { PanelClient, PanelMessage } from './conversation';
+import { PanelStore } from './panel-store';
+
+function createStore() {
+  const clients = signal<PanelClient[]>([]);
+  const selectedId = signal<string | null>(null);
+  const messages = signal<PanelMessage[]>([]);
+  const loading = signal(false);
+  const error = signal<string | null>(null);
+  const store = {
+    clients: clients.asReadonly(),
+    selectedClientId: selectedId.asReadonly(),
+    selectedClient: computed(
+      () => clients().find((client) => client.id === selectedId()) ?? null,
+    ),
+    messages: messages.asReadonly(),
+    isLoading: loading.asReadonly(),
+    errorMessage: error.asReadonly(),
+    loadClients: vi.fn(),
+    connectEvents: vi.fn(),
+    disconnectEvents: vi.fn(),
+    selectClient: vi.fn(),
+    sendMessage: vi.fn(() => of(true)),
+    retryMessage: vi.fn(),
+  } as unknown as PanelStore;
+  return { store, clients, selectedId, messages, loading, error };
+}
+
+const CLIENT: PanelClient = {
+  id: 'c1',
+  name: 'Ana López',
+  unreadCount: 2,
+  lastMessageAt: '2026-12-16T10:00:00Z',
+};
+
+function panelMessage(overrides: Partial<PanelMessage> = {}): PanelMessage {
+  return {
+    id: 'm1',
+    clientId: 'c1',
+    text: 'Hola',
+    sender: 'client',
+    deliveryStatus: 'DELIVERED',
+    readByAdvisor: false,
+    createdAt: '2026-12-16T10:00:00Z',
+    ...overrides,
+  };
+}
 
 describe('App', () => {
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
+  let fake: ReturnType<typeof createStore>;
+
+  beforeEach(() => {
+    fake = createStore();
+    TestBed.configureTestingModule({
       imports: [App],
-    })
-      .compileComponents();
-  });
-
-  it('should create the app', () => {
-    const fixture = TestBed.createComponent(App);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
-  });
-
-  it('should render title', async () => {
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Panel de conversaciones');
-  });
-
-  it('opens and closes the client menu from the header button', () => {
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector(
-      '.menu-toggle',
-    ) as HTMLButtonElement;
-    expect(button).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('nav[aria-label="Lista de clientes"]')).toBeNull();
-    button.click();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('nav[aria-label="Lista de clientes"]')).not.toBeNull();
-    button.click();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('nav[aria-label="Lista de clientes"]')).toBeNull();
-  });
-
-  it('shows the selected client and its message history', () => {
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-    const menuButton = fixture.nativeElement.querySelector(
-      '.menu-toggle',
-    ) as HTMLButtonElement;
-    menuButton.click();
-    fixture.detectChanges();
-
-    const buttons = fixture.nativeElement.querySelectorAll(
-      'button',
-    ) as NodeListOf<HTMLButtonElement>;
-    const clientButton = Array.from(buttons).find((button) =>
-      button.textContent?.includes('Cliente de prueba 2'),
-    );
-    expect(clientButton).toBeDefined();
-    clientButton?.click();
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector('h2')?.textContent).toContain('Cliente de prueba 2');
-    expect(fixture.nativeElement.textContent).toContain('Quería consultar el estado de mi trámite.');
-  });
-
-  it('shows unread indicators and clears them after opening that conversation', () => {
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-    const menuButton = fixture.nativeElement.querySelector(
-      '.menu-toggle',
-    ) as HTMLButtonElement;
-    expect(menuButton.getAttribute('aria-label')).toContain('Hay mensajes sin leer');
-    menuButton.click();
-    fixture.detectChanges();
-
-    const readClientButton = Array.from(
-      fixture.nativeElement.querySelectorAll('.client-choice') as NodeListOf<HTMLButtonElement>,
-    ).find((button) => button.textContent?.includes('Cliente de prueba 1'));
-    expect(readClientButton?.getAttribute('aria-label')).toBe('Cliente de prueba 1');
-
-    const clientButton = Array.from(
-      fixture.nativeElement.querySelectorAll('.client-choice') as NodeListOf<HTMLButtonElement>,
-    ).find((button) => button.textContent?.includes('Cliente de prueba 2'));
-    expect(clientButton?.getAttribute('aria-label')).toContain('mensajes sin leer');
-    clientButton?.click();
-    fixture.detectChanges();
-    expect(menuButton.getAttribute('aria-label')).not.toContain('Hay mensajes sin leer');
-  });
-
-  it('sends a message from the composer button and clears the draft', () => {
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-
-    const menuButton = fixture.nativeElement.querySelector(
-      '.menu-toggle',
-    ) as HTMLButtonElement;
-    menuButton.click();
-    fixture.detectChanges();
-
-    const clientButton = Array.from(
-      fixture.nativeElement.querySelectorAll('.client-choice') as NodeListOf<HTMLButtonElement>,
-    ).find((button) => button.textContent?.includes('Cliente de prueba 1'));
-    clientButton?.click();
-    fixture.detectChanges();
-
-    const textarea = fixture.nativeElement.querySelector(
-      '.message-composer textarea',
-    ) as HTMLTextAreaElement | null;
-    expect(textarea).not.toBeNull();
-    if (!textarea) return;
-
-    const sendButton = fixture.nativeElement.querySelector(
-      '.message-composer button',
-    ) as HTMLButtonElement;
-    expect(sendButton.disabled).toBe(true);
-
-    textarea.value = 'Respuesta desde el panel';
-    textarea.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    expect(sendButton.disabled).toBe(false);
-
-    sendButton.click();
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.textContent).toContain('Respuesta desde el panel');
-    expect(textarea.value).toBe('');
-  });
-
-  it('sends on Enter but does not prevent Shift+Enter', () => {
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-    fixture.nativeElement.querySelector('.menu-toggle').click();
-    fixture.detectChanges();
-    const clientButtons = fixture.nativeElement.querySelectorAll(
-      '.client-choice',
-    ) as NodeListOf<HTMLButtonElement>;
-    const clientButton = Array.from(clientButtons).find((button) =>
-      button.textContent?.includes('Cliente de prueba 1'),
-    );
-    clientButton?.click();
-    fixture.detectChanges();
-
-    const textarea = fixture.nativeElement.querySelector(
-      '.message-composer textarea',
-    ) as HTMLTextAreaElement;
-    textarea.value = 'Respuesta con Enter';
-    textarea.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    textarea.dispatchEvent(new KeyboardEvent('keydown', {
-      key: 'Enter', bubbles: true, cancelable: true,
-    }));
-    fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Respuesta con Enter');
-    expect(textarea.value).toBe('');
-
-    textarea.value = 'Texto para nueva línea';
-    textarea.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    const shiftEnter = new KeyboardEvent('keydown', {
-      key: 'Enter', shiftKey: true, bubbles: true, cancelable: true,
+      providers: [{ provide: PanelStore, useValue: fake.store }],
     });
-    textarea.dispatchEvent(shiftEnter);
-    expect(shiftEnter.defaultPrevented).toBe(false);
-    expect(fixture.nativeElement.textContent).not.toContain('Texto para nueva línea');
   });
 
-  it('keeps a newly sent message as the last item in the message list', () => {
+  it('loads clients and connects events on init', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
 
-    fixture.nativeElement.querySelector('.menu-toggle').click();
+    expect(fake.store.loadClients).toHaveBeenCalled();
+    expect(fake.store.connectEvents).toHaveBeenCalled();
+  });
+
+  it('renders the client list', () => {
+    fake.clients.set([CLIENT]);
+    const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
 
-    const clientButtons = fixture.nativeElement.querySelectorAll(
-      '.client-choice',
-    ) as NodeListOf<HTMLButtonElement>;
-    Array.from(clientButtons)
-      .find((button) => button.textContent?.includes('Cliente de prueba 1'))
-      ?.click();
+    expect(fixture.nativeElement.textContent).toContain('Ana López');
+  });
+
+  it('retries the load from the error banner', () => {
+    fake.error.set('No disponible');
+    const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
 
-    const messageList = fixture.nativeElement.querySelector(
-      '.message-list',
-    ) as HTMLElement;
-    expect(messageList).not.toBeNull();
+    (
+      fixture.nativeElement.querySelector('.retry-button') as HTMLButtonElement
+    ).click();
 
+    expect(fake.store.loadClients).toHaveBeenCalledTimes(2);
+  });
+
+  it('clears the draft after a successful send', () => {
+    fake.clients.set([CLIENT]);
+    fake.selectedId.set('c1');
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
     const textarea = fixture.nativeElement.querySelector(
-      '.message-composer textarea',
+      '#message-draft',
     ) as HTMLTextAreaElement;
-    textarea.value = 'Último mensaje sintético';
+
+    textarea.value = '  Hola  ';
     textarea.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-
-    fixture.nativeElement.querySelector(
-      '.message-composer button',
+    (
+      fixture.nativeElement.querySelector('.composer button') as HTMLButtonElement
     ).click();
     fixture.detectChanges();
 
-    const messages = fixture.nativeElement.querySelectorAll('.message-list li');
-    expect(messages[messages.length - 1].textContent)
-      .toContain('Último mensaje sintético');
+    expect(fake.store.sendMessage).toHaveBeenCalledWith('Hola');
+    expect(textarea.value).toBe('');
+  });
+
+  it('keeps the draft when the send fails', () => {
+    fake.clients.set([CLIENT]);
+    fake.selectedId.set('c1');
+    (fake.store.sendMessage as ReturnType<typeof vi.fn>).mockReturnValue(
+      of(false),
+    );
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const textarea = fixture.nativeElement.querySelector(
+      '#message-draft',
+    ) as HTMLTextAreaElement;
+
+    textarea.value = 'Hola';
+    textarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (
+      fixture.nativeElement.querySelector('.composer button') as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+
+    expect(textarea.value).toBe('Hola');
+  });
+
+  it('labels clients with their unread count', () => {
+    fake.clients.set([CLIENT]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    const button = fixture.nativeElement.querySelector(
+      '.client-item',
+    ) as HTMLButtonElement;
+
+    expect(button.getAttribute('aria-label')).toBe(
+      'Ana López, 2 mensajes sin leer',
+    );
+  });
+
+  it('describes the retry action and delegates it', () => {
+    fake.clients.set([CLIENT]);
+    fake.selectedId.set('c1');
+    const failed = panelMessage({
+      id: 'm1',
+      sender: 'advisor',
+      deliveryStatus: 'FAILED',
+    });
+    fake.messages.set([failed]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    const button = fixture.nativeElement.querySelector(
+      '.retry-message',
+    ) as HTMLButtonElement;
+
+    expect(button.getAttribute('aria-label')).toContain('Hola');
+    button.click();
+    expect(fake.store.retryMessage).toHaveBeenCalledWith(failed);
+  });
+
+  it('announces the conversation loading state', () => {
+    fake.clients.set([CLIENT]);
+    fake.selectedId.set('c1');
+    fake.loading.set(true);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    const status = fixture.nativeElement.querySelector(
+      '[role="status"]',
+    ) as HTMLElement;
+
+    expect(status.textContent).toContain('Cargando mensajes');
+  });
+
+  it('offers retry only for failed advisor messages', () => {
+    fake.clients.set([CLIENT]);
+    fake.selectedId.set('c1');
+    fake.messages.set([
+      panelMessage({ id: 'm1', sender: 'advisor', deliveryStatus: 'FAILED' }),
+      panelMessage({ id: 'm2', sender: 'advisor', deliveryStatus: 'SENT' }),
+      panelMessage({ id: 'm3', sender: 'client', deliveryStatus: 'FAILED' }),
+    ]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelectorAll('.retry-message').length,
+    ).toBe(1);
   });
 });

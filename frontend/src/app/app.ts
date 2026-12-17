@@ -1,51 +1,110 @@
-import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { ConversationStore } from './conversation-store';
+import { DatePipe } from '@angular/common';
+import {
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  OnDestroy,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { DeliveryStatus, PanelMessage } from './conversation';
+import { PanelStore } from './panel-store';
 
 @Component({
-  imports: [],
+  imports: [DatePipe],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
 })
-export class App {
-  protected readonly conversationStore = inject(ConversationStore);
-  protected readonly menuOpen = signal(false);
-  protected readonly messageDraft = signal('');
-  protected readonly messageList = viewChild<ElementRef<HTMLUListElement>>('messageList');
+export class App implements OnInit, OnDestroy {
+  protected readonly store = inject(PanelStore);
+  protected readonly draft = signal('');
+  protected readonly sending = signal(false);
+  protected readonly showConversation = signal(false);
+  protected readonly messageList =
+    viewChild<ElementRef<HTMLUListElement>>('messageList');
 
-  protected updateMessageDraft(event: Event): void {
-    this.messageDraft.set((event.target as HTMLTextAreaElement).value);
+  protected readonly unreadTotal = computed(() =>
+    this.store.clients().reduce((total, client) => total + client.unreadCount, 0),
+  );
+
+  ngOnInit(): void {
+    this.store.loadClients();
+    this.store.connectEvents();
   }
 
-  protected sendMessage(event: Event): void {
+  ngOnDestroy(): void {
+    this.store.disconnectEvents();
+  }
+
+  protected selectClient(clientId: string): void {
+    this.store.selectClient(clientId);
+    this.showConversation.set(true);
+  }
+
+  protected updateDraft(event: Event): void {
+    this.draft.set((event.target as HTMLTextAreaElement).value);
+  }
+
+  protected canSend(): boolean {
+    const text = this.draft().trim();
+    return text.length > 0 && text.length <= 4096 && !this.sending();
+  }
+
+  protected send(event: Event): void {
     event.preventDefault();
-    const text = this.messageDraft().trim();
-    if (!text) return;
-
-    this.conversationStore.sendAdvisorMessage(text);
-    this.messageDraft.set('');
-
-    queueMicrotask(() => {
-      const messageList = this.messageList()?.nativeElement;
-      if (!messageList) return;
-
-      messageList.scrollTop = messageList.scrollHeight;
+    const text = this.draft().trim();
+    if (!text || text.length > 4096 || this.sending()) return;
+    this.sending.set(true);
+    this.store.sendMessage(text).subscribe((sent) => {
+      this.sending.set(false);
+      if (sent) {
+        this.draft.set('');
+        this.scrollToBottom();
+      }
     });
   }
 
   protected handleComposerKeydown(event: KeyboardEvent): void {
     if (event.key !== 'Enter' || event.shiftKey) return;
-
     event.preventDefault();
-    this.sendMessage(event);
+    this.send(event);
   }
 
-  protected toggleMenu(): void {
-    this.menuOpen.update((isOpen) => !isOpen);
+  protected retry(message: PanelMessage): void {
+    this.store.retryMessage(message);
   }
 
-  protected selectClient(clientId: string): void {
-    this.conversationStore.selectConversation(clientId);
-    this.menuOpen.set(false);
+  protected reload(): void {
+    this.store.loadClients();
+  }
+
+  protected initials(name: string): string {
+    return name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? '')
+      .join('');
+  }
+
+  protected statusLabel(status: DeliveryStatus): string {
+    const labels: Record<DeliveryStatus, string> = {
+      PENDING: 'Pendiente',
+      SENT: 'Enviado',
+      DELIVERED: 'Entregado',
+      FAILED: 'Fallido',
+      READ: 'Leído',
+    };
+    return labels[status];
+  }
+
+  private scrollToBottom(): void {
+    queueMicrotask(() => {
+      const list = this.messageList()?.nativeElement;
+      if (list) list.scrollTop = list.scrollHeight;
+    });
   }
 }

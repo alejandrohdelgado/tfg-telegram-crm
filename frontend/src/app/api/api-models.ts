@@ -1,5 +1,6 @@
 export type ApiMessageSender = 'CLIENT' | 'ADVISOR';
 export type ApiDeliveryStatus = 'PENDING' | 'SENT' | 'DELIVERED' | 'FAILED' | 'READ';
+export type ApiConversationChannel = 'BOT' | 'BUSINESS';
 
 export interface ClientSummaryResponse {
   id: string;
@@ -7,6 +8,8 @@ export interface ClientSummaryResponse {
   telegramChatId: number;
   unreadCount: number;
   lastMessageAt: string | null;
+  channel: ApiConversationChannel;
+  canReply: boolean;
 }
 
 export interface MessageResponse {
@@ -21,4 +24,14 @@ export interface MessageResponse {
   sentAt: string | null;
   deliveredAt: string | null;
   readAt: string | null;
+  deletedAt: string | null;
+}
+
+export interface BusinessConnectionResponse {
+  businessConnectionId: string;
+  username: string | null;
+  enabled: boolean;
+  canReply: boolean;
+  canReadMessages: boolean;
+  updatedAt: string;
 }

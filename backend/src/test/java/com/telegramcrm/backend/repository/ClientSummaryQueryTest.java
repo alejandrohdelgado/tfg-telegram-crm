@@ -2,7 +2,9 @@ package com.telegramcrm.backend.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.telegramcrm.backend.domain.BusinessConnection;
 import com.telegramcrm.backend.domain.Client;
+import com.telegramcrm.backend.domain.ConversationChannel;
 import com.telegramcrm.backend.domain.Message;
 import com.telegramcrm.backend.domain.MessageSender;
 import com.telegramcrm.backend.service.ClientSummary;
@@ -31,6 +33,9 @@ class ClientSummaryQueryTest {
 
     @Autowired
     private MessageRepository messageRepository;
+
+    @Autowired
+    private BusinessConnectionRepository businessConnectionRepository;
 
     @Test
     void countsOnlyUnreadClientMessagesAndTakesLastMessageOfAnySender() {
@@ -75,19 +80,50 @@ class ClientSummaryQueryTest {
         saveMessage(withMessages, MessageSender.ADVISOR, false, BASE.plusMinutes(10));
 
         ClientSummary summary = clientRepository
-                .findClientSummaryById(withMessages.getId(), MessageSender.CLIENT)
+                .findClientSummaryById(withMessages.getId(), MessageSender.CLIENT,
+                        BASE.minusHours(23), ConversationChannel.BOT)
                 .orElseThrow();
         assertThat(summary.unreadCount()).isEqualTo(1);
         assertThat(summary.lastMessageAt()).isEqualTo(BASE.plusMinutes(10));
 
         ClientSummary empty = clientRepository
-                .findClientSummaryById(withoutMessages.getId(), MessageSender.CLIENT)
+                .findClientSummaryById(withoutMessages.getId(), MessageSender.CLIENT,
+                        BASE.minusHours(23), ConversationChannel.BOT)
                 .orElseThrow();
         assertThat(empty.unreadCount()).isZero();
         assertThat(empty.lastMessageAt()).isNull();
 
-        assertThat(clientRepository.findClientSummaryById(UUID.randomUUID(), MessageSender.CLIENT))
+        assertThat(clientRepository.findClientSummaryById(
+                UUID.randomUUID(), MessageSender.CLIENT,
+                BASE.minusHours(23), ConversationChannel.BOT))
                 .isEmpty();
+    }
+
+    @Test
+    void businessSummaryCanReplyOnlyInsideWindow() {
+        BusinessConnection connection = businessConnectionRepository.save(
+                new BusinessConnection("b-1", 555L, "asesor"));
+        connection.updatePermissions(true, true, true);
+
+        Client recent = clientRepository.save(new Client(
+                920001L, "Reciente", ConversationChannel.BUSINESS, connection));
+        saveMessage(recent, MessageSender.CLIENT, false, BASE);
+        Client old = clientRepository.save(new Client(
+                920002L, "Antiguo", ConversationChannel.BUSINESS, connection));
+        saveMessage(old, MessageSender.CLIENT, false, BASE.minusHours(25));
+
+        ClientSummary recentSummary = clientRepository
+                .findClientSummaryById(recent.getId(), MessageSender.CLIENT,
+                        BASE.minusHours(23), ConversationChannel.BOT)
+                .orElseThrow();
+        ClientSummary oldSummary = clientRepository
+                .findClientSummaryById(old.getId(), MessageSender.CLIENT,
+                        BASE.minusHours(23), ConversationChannel.BOT)
+                .orElseThrow();
+
+        assertThat(recentSummary.channel()).isEqualTo(ConversationChannel.BUSINESS);
+        assertThat(recentSummary.canReply()).isTrue();
+        assertThat(oldSummary.canReply()).isFalse();
     }
 
     private void saveMessage(Client client, MessageSender sender, boolean readByAdvisor,
@@ -102,7 +138,10 @@ class ClientSummaryQueryTest {
         Set<UUID> ids = Arrays.stream(clients)
                 .map(Client::getId)
                 .collect(Collectors.toSet());
-        return clientRepository.findClientSummaries(MessageSender.CLIENT).stream()
+        return clientRepository.findClientSummaries(
+                        MessageSender.CLIENT,
+                        BASE.minusHours(23),
+                        ConversationChannel.BOT).stream()
                 .filter(summary -> ids.contains(summary.id()))
                 .toList();
     }

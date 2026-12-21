@@ -10,9 +10,10 @@ info:
     - Errores en `application/problem+json` (RFC 7807), sin trazas internas.
     - El contenido de un mensaje se recorta y debe tener entre 1 y 4096 caracteres.
     - CORS limitado al origen configurado (por defecto `http://localhost:4200`).
-    - SSE en `GET /api/v1/events`: eventos `snapshot`, `message.created`, `message.read` y `message.delivery_changed`.
+    - SSE en `GET /api/v1/events`: eventos `snapshot`, `message.created`, `message.read`,
+      `message.delivery_changed`, `business.connection_changed` y `message.deleted`.
       Los eventos son efímeros; no hay replay ni `Last-Event-ID`.
-  version: 1.3.0
+  version: 1.4.0
 servers:
   - url: http://localhost:8080
     description: Backend local de desarrollo.
@@ -28,6 +29,8 @@ tags:
     description: Stream SSE de cambios en vivo.
   - name: Webhook
     description: Recepción de actualizaciones del bot dedicado.
+  - name: Business
+    description: Conexiones con cuentas Business del asesor.
 paths:
   /api/v1/health:
     get:
@@ -102,6 +105,23 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /api/v1/business/connections:
+    get:
+      tags: [Business]
+      summary: Listar conexiones Business
+      description: Devuelve las conexiones conocidas con su estado y permisos.
+      operationId: listBusinessConnections
+      responses:
+        '200':
+          description: Conexiones Business.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BusinessConnection'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /api/v1/events:
     get:
       tags: [Events]
@@ -115,6 +135,8 @@ paths:
         - `message.created`: mensaje confirmado, tanto de cliente como de asesor.
         - `message.read`: mensaje de cliente marcado como leído por primera vez.
         - `message.delivery_changed`: cambio del estado de entrega de un mensaje.
+        - `business.connection_changed`: cambió el estado de una conexión Business.
+        - `message.deleted`: un mensaje fue borrado en Telegram.
 
         Los eventos no se persisten ni se reproducen y no se usa `Last-Event-ID`.
         Si la conexión se corta, el navegador reconecta y recibe un nuevo `snapshot`.
@@ -136,6 +158,14 @@ paths:
             $ref: '#/components/schemas/MessageEvent'
         message.delivery_changed:
           description: Cambio confirmado del estado de entrega de un mensaje.
+          data:
+            $ref: '#/components/schemas/MessageEvent'
+        business.connection_changed:
+          description: Alta, actualización o deshabilitación de una conexión Business.
+          data:
+            $ref: '#/components/schemas/BusinessConnection'
+        message.deleted:
+          description: Mensaje borrado en Telegram; se conserva el historial.
           data:
             $ref: '#/components/schemas/MessageEvent'
       responses:
@@ -234,6 +264,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/v1/messages/{messageId}/read:
@@ -329,7 +361,7 @@ components:
     ClientSummary:
       type: object
       description: Resumen de una conversación para el panel.
-      required: [id, name, telegramChatId, unreadCount]
+      required: [id, name, telegramChatId, unreadCount, channel, canReply]
       properties:
         id:
           type: string
@@ -348,6 +380,12 @@ components:
           minimum: 0
           description: Mensajes del cliente pendientes de leer por el asesor.
           example: 3
+        channel:
+          type: string
+          enum: [BOT, BUSINESS]
+        canReply:
+          type: boolean
+          description: Si la conversación admite respuesta ahora mismo.
         lastMessageAt:
           type: [string, 'null']
           format: date-time
@@ -397,6 +435,9 @@ components:
         readAt:
           type: [string, 'null']
           format: date-time
+        deletedAt:
+          type: [string, 'null']
+          format: date-time
     CreateMessageRequest:
       type: object
       required: [content]
@@ -437,6 +478,26 @@ components:
                   enum: [private, group, supergroup, channel]
             text:
               type: [string, 'null']
+    BusinessConnection:
+      type: object
+      description: Conexión del bot con una cuenta Business del asesor.
+      required: [businessConnectionId, enabled, canReply, canReadMessages, updatedAt]
+      properties:
+        businessConnectionId:
+          type: string
+          example: business-123
+        username:
+          type: [string, 'null']
+          maxLength: 255
+        enabled:
+          type: boolean
+        canReply:
+          type: boolean
+        canReadMessages:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
     SnapshotEvent:
       type: array
       description: Lista inicial de conversaciones, con el mismo orden que `GET /api/v1/clients`.
@@ -444,7 +505,7 @@ components:
         $ref: '#/components/schemas/ClientSummary'
     MessageEvent:
       type: object
-      description: Payload de los eventos `message.created`, `message.read` y `message.delivery_changed`.
+      description: Payload de los eventos `message.created`, `message.read`, `message.delivery_changed` y `message.deleted`.
       required: [message, client]
       properties:
         message:

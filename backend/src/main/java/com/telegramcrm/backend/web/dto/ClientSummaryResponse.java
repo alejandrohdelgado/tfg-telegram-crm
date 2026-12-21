@@ -1,5 +1,6 @@
 package com.telegramcrm.backend.web.dto;
 
+import com.telegramcrm.backend.domain.ConversationChannel;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -11,5 +12,7 @@ public record ClientSummaryResponse(
         String name,
         Long telegramChatId,
         long unreadCount,
-        OffsetDateTime lastMessageAt) {
+        OffsetDateTime lastMessageAt,
+        ConversationChannel channel,
+        boolean canReply) {
 }

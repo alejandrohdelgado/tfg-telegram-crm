@@ -26,12 +26,41 @@ public class TelegramBotApiClient {
         return post("sendMessage", Map.of(
                 "chat_id", chatId,
                 "text", text,
-                "reply_markup", Map.of(
-                        "keyboard", List.of(
-                                List.of("Tengo una consulta"),
-                                List.of("Quiero hablar con el asesor")),
-                        "resize_keyboard", true,
-                        "one_time_keyboard", false)));
+                "reply_markup", welcomeKeyboard()));
+    }
+
+    public TelegramApiResponse sendBusinessWelcome(
+            String businessConnectionId, long chatId, String text) {
+        return post("sendMessage", Map.of(
+                "business_connection_id", businessConnectionId,
+                "chat_id", chatId,
+                "text", text,
+                "reply_markup", welcomeKeyboard()));
+    }
+
+    private static Map<String, Object> welcomeKeyboard() {
+        return Map.of(
+                "keyboard", List.of(
+                        List.of("Tengo una consulta"),
+                        List.of("Quiero hablar con el asesor")),
+                "resize_keyboard", true,
+                "one_time_keyboard", false);
+    }
+
+    public TelegramApiResponse readBusinessMessage(
+            String businessConnectionId, long chatId, long messageId) {
+        return post("readBusinessMessage", Map.of(
+                "business_connection_id", businessConnectionId,
+                "chat_id", chatId,
+                "message_id", messageId));
+    }
+
+    public TelegramApiResponse sendBusinessMessage(
+            String businessConnectionId, long chatId, String text) {
+        return post("sendMessage", Map.of(
+                "business_connection_id", businessConnectionId,
+                "chat_id", chatId,
+                "text", text));
     }
 
     public TelegramApiResponse setMyCommands(List<Map<String, String>> commands) {
@@ -43,6 +72,18 @@ public class TelegramBotApiClient {
                 "url", url,
                 "secret_token", secret,
                 "allowed_updates", updates));
+    }
+
+    public TelegramBusinessConnection getBusinessConnection(String connectionId) {
+        TelegramBusinessConnectionResponse response = restClient.post()
+                .uri("/bot" + properties.botToken() + "/getBusinessConnection")
+                .body(Map.of("business_connection_id", connectionId))
+                .retrieve()
+                .body(TelegramBusinessConnectionResponse.class);
+        if (response == null || !response.ok() || response.result() == null) {
+            throw new IllegalStateException("No se pudo obtener la conexión Business");
+        }
+        return response.result();
     }
 
     private TelegramApiResponse post(String method, Map<String, ?> body) {

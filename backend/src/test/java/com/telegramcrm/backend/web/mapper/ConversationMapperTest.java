@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.telegramcrm.backend.domain.Client;
 import com.telegramcrm.backend.domain.Message;
 import com.telegramcrm.backend.domain.MessageDeliveryStatus;
+import com.telegramcrm.backend.domain.ConversationChannel;
 import com.telegramcrm.backend.domain.MessageSender;
 import com.telegramcrm.backend.service.ClientSummary;
 import com.telegramcrm.backend.web.dto.ClientSummaryResponse;
@@ -62,7 +63,8 @@ class ConversationMapperTest {
     @Test
     void mapsClientSummaryWithMessages() {
         ClientSummary summary = new ClientSummary(
-                CLIENT_ID, "Asesoría Canarias", 123456789L, 3, CREATED_AT.plusHours(1));
+                CLIENT_ID, "Asesoría Canarias", 123456789L, 3, CREATED_AT.plusHours(1),
+                ConversationChannel.BOT, true);
 
         ClientSummaryResponse response = ConversationMapper.toClientSummaryResponse(summary);
 
@@ -71,12 +73,15 @@ class ConversationMapperTest {
         assertThat(response.telegramChatId()).isEqualTo(123456789L);
         assertThat(response.unreadCount()).isEqualTo(3);
         assertThat(response.lastMessageAt()).isEqualTo(CREATED_AT.plusHours(1));
+        assertThat(response.channel()).isEqualTo(ConversationChannel.BOT);
+        assertThat(response.canReply()).isTrue();
     }
 
     @Test
     void mapsClientSummaryWithoutMessages() {
         ClientSummary summary = new ClientSummary(
-                CLIENT_ID, "Cliente sin historial", 987654321L, 0, null);
+                CLIENT_ID, "Cliente sin historial", 987654321L, 0, null,
+                ConversationChannel.BOT, true);
 
         ClientSummaryResponse response = ConversationMapper.toClientSummaryResponse(summary);
 

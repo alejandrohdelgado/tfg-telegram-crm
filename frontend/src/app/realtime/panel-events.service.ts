@@ -12,6 +12,8 @@ const EVENT_NAMES = [
   'message.created',
   'message.read',
   'message.delivery_changed',
+  'message.deleted',
+  'business.connection_changed',
 ] as const;
 
 @Injectable({ providedIn: 'root' })

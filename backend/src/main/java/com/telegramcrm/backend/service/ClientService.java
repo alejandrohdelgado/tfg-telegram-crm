@@ -1,10 +1,15 @@
 package com.telegramcrm.backend.service;
 
+import com.telegramcrm.backend.domain.BusinessConnection;
 import com.telegramcrm.backend.domain.Client;
+import com.telegramcrm.backend.domain.ConversationChannel;
 import com.telegramcrm.backend.domain.MessageSender;
 import com.telegramcrm.backend.exception.DuplicateClientException;
 import com.telegramcrm.backend.exception.ResourceNotFoundException;
 import com.telegramcrm.backend.repository.ClientRepository;
+import com.telegramcrm.backend.service.business.BusinessReplyPolicy;
+import java.time.Clock;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,9 +20,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class ClientService {
 
     private final ClientRepository clientRepository;
+    private final Clock clock;
 
-    public ClientService(ClientRepository clientRepository) {
+    public ClientService(ClientRepository clientRepository, Clock clock) {
         this.clientRepository = clientRepository;
+        this.clock = clock;
     }
 
     @Transactional
@@ -28,15 +35,34 @@ public class ClientService {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("name es obligatorio");
         }
-        if (clientRepository.existsByTelegramChatId(telegramChatId)) {
+        if (clientRepository.existsByTelegramChatIdAndChannel(
+                telegramChatId, ConversationChannel.BOT)) {
             throw new DuplicateClientException(telegramChatId);
         }
         return clientRepository.save(new Client(telegramChatId, name.trim()));
     }
 
+    @Transactional
+    public Client findOrCreateBusinessClient(
+            BusinessConnection connection,
+            Long chatId,
+            String name) {
+        return clientRepository
+                .findByTelegramChatIdAndBusinessConnectionId(chatId, connection.getId())
+                .orElseGet(() -> clientRepository.save(new Client(
+                        chatId, name, ConversationChannel.BUSINESS, connection)));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Client> findBusinessClient(Long chatId, UUID connectionId) {
+        return clientRepository.findByTelegramChatIdAndBusinessConnectionId(
+                chatId, connectionId);
+    }
+
     @Transactional(readOnly = true)
     public Optional<Client> findByTelegramChatId(Long telegramChatId) {
-        return clientRepository.findByTelegramChatId(telegramChatId);
+        return clientRepository.findByTelegramChatIdAndChannel(
+                telegramChatId, ConversationChannel.BOT);
     }
 
     @Transactional(readOnly = true)
@@ -59,6 +85,9 @@ public class ClientService {
 
     @Transactional(readOnly = true)
     public List<ClientSummary> listSummaries() {
-        return clientRepository.findClientSummaries(MessageSender.CLIENT);
+        return clientRepository.findClientSummaries(
+                MessageSender.CLIENT,
+                OffsetDateTime.now(clock).minus(BusinessReplyPolicy.REPLY_WINDOW),
+                ConversationChannel.BOT);
     }
 }

@@ -1,12 +1,14 @@
 package com.telegramcrm.backend.service;
 
 import com.telegramcrm.backend.domain.Client;
+import com.telegramcrm.backend.domain.ConversationChannel;
 import com.telegramcrm.backend.domain.Message;
 import com.telegramcrm.backend.domain.MessageDeliveryStatus;
 import com.telegramcrm.backend.domain.MessageSender;
 import com.telegramcrm.backend.exception.ResourceNotFoundException;
 import com.telegramcrm.backend.repository.ClientRepository;
 import com.telegramcrm.backend.repository.MessageRepository;
+import com.telegramcrm.backend.service.business.BusinessReplyPolicy;
 import com.telegramcrm.backend.service.event.MessageCreatedEvent;
 import com.telegramcrm.backend.service.event.MessageReadEvent;
 import java.time.OffsetDateTime;
@@ -23,14 +25,17 @@ public class MessageService {
     private final MessageRepository messageRepository;
     private final ClientRepository clientRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final BusinessReplyPolicy businessReplyPolicy;
 
     public MessageService(
             MessageRepository messageRepository,
             ClientRepository clientRepository,
-            ApplicationEventPublisher eventPublisher) {
+            ApplicationEventPublisher eventPublisher,
+            BusinessReplyPolicy businessReplyPolicy) {
         this.messageRepository = messageRepository;
         this.clientRepository = clientRepository;
         this.eventPublisher = eventPublisher;
+        this.businessReplyPolicy = businessReplyPolicy;
     }
 
     @Transactional
@@ -45,7 +50,12 @@ public class MessageService {
 
     @Transactional
     public Message recordAdvisorMessage(UUID clientId, String content) {
-        Message message = new Message(requireClient(clientId), MessageSender.ADVISOR, requireContent(content));
+        Client client = requireClient(clientId);
+        if (client.getChannel() == ConversationChannel.BUSINESS) {
+            businessReplyPolicy.requireCanReply(
+                    client.getBusinessConnection(), clientId);
+        }
+        Message message = new Message(client, MessageSender.ADVISOR, requireContent(content));
         message.setDeliveryStatus(MessageDeliveryStatus.PENDING);
         Message saved = messageRepository.save(message);
         eventPublisher.publishEvent(new MessageCreatedEvent(saved.getId()));

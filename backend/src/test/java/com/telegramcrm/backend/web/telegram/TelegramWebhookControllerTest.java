@@ -13,6 +13,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.telegramcrm.backend.config.TelegramProperties;
 import com.telegramcrm.backend.service.TelegramMessageService;
 import com.telegramcrm.backend.service.TelegramUpdateService;
+import com.telegramcrm.backend.service.business.BusinessConnectionService;
+import com.telegramcrm.backend.service.business.BusinessDeletionService;
+import com.telegramcrm.backend.service.business.BusinessMessageService;
+import com.telegramcrm.backend.telegram.TelegramBusinessContact;
+import com.telegramcrm.backend.telegram.TelegramDeletedMessages;
+import com.telegramcrm.backend.telegram.TelegramProfile;
 import com.telegramcrm.backend.telegram.TelegramIncomingMessage;
 import com.telegramcrm.backend.telegram.TelegramProfile;
 import org.junit.jupiter.api.Test;
@@ -39,6 +45,15 @@ class TelegramWebhookControllerTest {
 
     @MockitoBean
     private TelegramMessageService messageService;
+
+    @MockitoBean
+    private BusinessConnectionService businessConnectionService;
+
+    @MockitoBean
+    private BusinessMessageService businessMessageService;
+
+    @MockitoBean
+    private BusinessDeletionService businessDeletionService;
 
     @Test
     void rejectsMissingSecret() throws Exception {
@@ -102,6 +117,65 @@ class TelegramWebhookControllerTest {
                 .andExpect(status().isOk());
         verify(messageService).handle(12L, new TelegramIncomingMessage(
                 7L, "Hola", new TelegramProfile("Ana", "López", "ana")));
+    }
+
+    @Test
+    void routesBusinessConnectionUpdate() throws Exception {
+        when(updateService.claim(20L)).thenReturn(true);
+
+        mockMvc.perform(post("/api/v1/telegram/webhook")
+                        .header(SECRET_HEADER, "test-secret")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"update_id":20,"business_connection":
+                                 {"id":"b1","user":{"id":555,"username":"asesor"},
+                                  "is_enabled":true,"can_reply":true}}
+                                """))
+                .andExpect(status().isOk());
+
+        verify(businessConnectionService).upsert("b1", 555L, "asesor", true, true);
+        verify(updateService).markProcessed(20L, "BUSINESS_CONNECTION");
+    }
+
+    @Test
+    void routesBusinessMessageUpdate() throws Exception {
+        when(updateService.claim(21L)).thenReturn(true);
+
+        mockMvc.perform(post("/api/v1/telegram/webhook")
+                        .header(SECRET_HEADER, "test-secret")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"update_id":21,"business_message":
+                                 {"message_id":31,"business_connection_id":"b1",
+                                  "chat":{"id":7001,"type":"private"},
+                                  "from":{"id":7002,"first_name":"Ana","username":"ana"},
+                                  "text":"Hola"}}
+                                """))
+                .andExpect(status().isOk());
+
+        verify(businessMessageService).handle(21L, new TelegramBusinessContact(
+                "b1", 7001L, 7002L, 31L, "Hola",
+                new TelegramProfile("Ana", null, "ana")));
+    }
+
+    @Test
+    void routesDeletedBusinessMessagesUpdate() throws Exception {
+        when(updateService.claim(22L)).thenReturn(true);
+
+        mockMvc.perform(post("/api/v1/telegram/webhook")
+                        .header(SECRET_HEADER, "test-secret")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"update_id":22,"deleted_business_messages":
+                                 {"business_connection_id":"b1",
+                                  "chat":{"id":7001,"type":"private"},
+                                  "message_ids":[31,32]}}
+                                """))
+                .andExpect(status().isOk());
+
+        verify(businessDeletionService).markDeleted(
+                new TelegramDeletedMessages("b1", 7001L, java.util.List.of(31L, 32L)));
+        verify(updateService).markProcessed(22L, "DELETED");
     }
 
     @Test

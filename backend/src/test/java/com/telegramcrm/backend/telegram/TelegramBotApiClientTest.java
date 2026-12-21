@@ -135,6 +135,91 @@ class TelegramBotApiClientTest {
     }
 
     @Test
+    void sendsBusinessWelcomeWithKeyboard() {
+        server.expect(requestTo(
+                        "https://api.telegram.org/bot123:test/sendMessage"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().json("""
+                        {
+                          "business_connection_id": "business-1",
+                          "chat_id": 42,
+                          "text": "Bienvenida",
+                          "reply_markup": {
+                            "keyboard": [
+                              ["Tengo una consulta"],
+                              ["Quiero hablar con el asesor"]
+                            ],
+                            "resize_keyboard": true,
+                            "one_time_keyboard": false
+                          }
+                        }
+                        """))
+                .andRespond(withSuccess("{\"ok\":true}", MediaType.APPLICATION_JSON));
+
+        assertTrue(client.sendBusinessWelcome("business-1", 42, "Bienvenida").ok());
+        server.verify();
+    }
+
+    @Test
+    void readsBusinessMessage() {
+        server.expect(requestTo(
+                        "https://api.telegram.org/bot123:test/readBusinessMessage"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().json("""
+                        {"business_connection_id":"business-1","chat_id":42,"message_id":77}
+                        """))
+                .andRespond(withSuccess("{\"ok\":true}", MediaType.APPLICATION_JSON));
+
+        assertTrue(client.readBusinessMessage("business-1", 42, 77).ok());
+        server.verify();
+    }
+
+    @Test
+    void sendsBusinessMessageWithConnectionId() {
+        server.expect(requestTo(
+                        "https://api.telegram.org/bot123:test/sendMessage"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().json("""
+                        {"business_connection_id":"business-1","chat_id":42,"text":"Hola"}
+                        """))
+                .andRespond(withSuccess("{\"ok\":true}", MediaType.APPLICATION_JSON));
+
+        assertTrue(client.sendBusinessMessage("business-1", 42, "Hola").ok());
+        server.verify();
+    }
+
+    @Test
+    void fetchesBusinessConnection() {
+        server.expect(requestTo(
+                        "https://api.telegram.org/bot123:test/getBusinessConnection"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().json("""
+                        {"business_connection_id":"business-1"}
+                        """))
+                .andRespond(withSuccess("""
+                        {
+                          "ok": true,
+                          "result": {
+                            "id": "business-1",
+                            "user": {"id": 555, "username": "asesor"},
+                            "user_chat_id": 666,
+                            "is_enabled": true,
+                            "can_reply": true
+                          }
+                        }
+                        """, MediaType.APPLICATION_JSON));
+
+        TelegramBusinessConnection connection =
+                client.getBusinessConnection("business-1");
+
+        assertEquals("business-1", connection.id());
+        assertEquals(555L, connection.user().id());
+        assertTrue(connection.enabled());
+        assertTrue(connection.canReply());
+        server.verify();
+    }
+
+    @Test
     void timesOutWhenTelegramDoesNotRespond() throws Exception {
         try (ServerSocket serverSocket = new ServerSocket(0)) {
             Thread acceptor = new Thread(() -> {

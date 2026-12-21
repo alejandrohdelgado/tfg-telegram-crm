@@ -26,7 +26,8 @@ public final class ConversationMapper {
                 message.getCreatedAt(),
                 message.getSentAt(),
                 message.getDeliveredAt(),
-                message.getReadAt());
+                message.getReadAt(),
+                message.getDeletedAt());
     }
 
     public static ClientSummaryResponse toClientSummaryResponse(ClientSummary summary) {
@@ -35,6 +36,8 @@ public final class ConversationMapper {
                 summary.name(),
                 summary.telegramChatId(),
                 summary.unreadCount(),
-                summary.lastMessageAt());
+                summary.lastMessageAt(),
+                summary.channel(),
+                summary.canReply());
     }
 }

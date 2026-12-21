@@ -9,15 +9,48 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- Convención: nombres de tablas en plural minúscula (snake_case).
 -- Identificadores UUID; chat_id es el identificador externo único de Telegram.
 
+CREATE TABLE IF NOT EXISTS business_connections (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    business_connection_id VARCHAR(64) NOT NULL,
+    user_id BIGINT NOT NULL,
+    username VARCHAR(255),
+    enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    can_reply BOOLEAN NOT NULL DEFAULT FALSE,
+    can_read_messages BOOLEAN NOT NULL DEFAULT FALSE,
+    connected_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT uq_business_connections_telegram_id
+        UNIQUE (business_connection_id)
+);
+
 CREATE TABLE IF NOT EXISTS clients (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     telegram_chat_id BIGINT NOT NULL,
     name VARCHAR(200) NOT NULL,
+    channel VARCHAR(16) NOT NULL DEFAULT 'BOT',
+    business_connection_id UUID,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    CONSTRAINT uq_clients_telegram_chat_id UNIQUE (telegram_chat_id)
+    CONSTRAINT ck_clients_channel CHECK (channel IN ('BOT', 'BUSINESS')),
+    CONSTRAINT ck_clients_business_connection CHECK (
+        (channel = 'BOT' AND business_connection_id IS NULL)
+        OR (channel = 'BUSINESS' AND business_connection_id IS NOT NULL)
+    ),
+    CONSTRAINT fk_clients_business_connection
+        FOREIGN KEY (business_connection_id)
+        REFERENCES business_connections (id)
+        ON DELETE SET NULL
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_clients_bot_chat
+    ON clients (telegram_chat_id)
+    WHERE channel = 'BOT';
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_clients_business_chat
+    ON clients (business_connection_id, telegram_chat_id)
+    WHERE channel = 'BUSINESS';
 
 CREATE TYPE message_sender AS ENUM ('CLIENT', 'ADVISOR');
 
@@ -43,6 +76,8 @@ CREATE TABLE IF NOT EXISTS messages (
     sent_at TIMESTAMP WITH TIME ZONE,
     delivered_at TIMESTAMP WITH TIME ZONE,
     read_at TIMESTAMP WITH TIME ZONE,
+    telegram_message_id BIGINT,
+    deleted_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -80,6 +115,9 @@ CREATE INDEX IF NOT EXISTS idx_messages_unread_by_advisor
 CREATE INDEX IF NOT EXISTS idx_messages_unread_by_client
     ON messages (client_id, created_at DESC)
     WHERE sender = 'ADVISOR' AND read_by_client = FALSE;
+
+CREATE INDEX IF NOT EXISTS idx_messages_telegram_id
+    ON messages (client_id, telegram_message_id);
 
 -- Persistencia de Telegram y reintentos (SPEC-006).
 CREATE TABLE IF NOT EXISTS telegram_updates (

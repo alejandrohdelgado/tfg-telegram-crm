@@ -1,5 +1,6 @@
 package com.telegramcrm.backend.service;
 
+import com.telegramcrm.backend.domain.ConversationChannel;
 import com.telegramcrm.backend.domain.Message;
 import com.telegramcrm.backend.domain.MessageDeliveryStatus;
 import com.telegramcrm.backend.domain.MessageSender;
@@ -47,8 +48,7 @@ public class TelegramSendService {
             return;
         }
         try {
-            TelegramApiResponse response = botApiClient.sendMessage(
-                    message.getClient().getTelegramChatId(), message.getContent());
+            TelegramApiResponse response = send(message);
             if (response != null && response.ok()) {
                 message.setDeliveryStatus(MessageDeliveryStatus.SENT);
                 message.setSentAt(OffsetDateTime.now().truncatedTo(ChronoUnit.MICROS));
@@ -69,6 +69,18 @@ public class TelegramSendService {
             log.warn("Envío a Telegram fallido: {}", ex.getClass().getName());
             retryService.recordFailure(messageId, "EXCEPTION", null);
         }
+    }
+
+    private TelegramApiResponse send(Message message) {
+        if (message.getClient().getChannel() == ConversationChannel.BUSINESS) {
+            return botApiClient.sendBusinessMessage(
+                    message.getClient().getBusinessConnection()
+                            .getBusinessConnectionId(),
+                    message.getClient().getTelegramChatId(),
+                    message.getContent());
+        }
+        return botApiClient.sendMessage(
+                message.getClient().getTelegramChatId(), message.getContent());
     }
 
     @Transactional

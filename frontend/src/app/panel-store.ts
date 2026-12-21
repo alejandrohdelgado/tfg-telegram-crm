@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { catchError, map, Observable, of, Subscription, tap } from 'rxjs';
 import { ApiError } from './api/api-error';
+import { BusinessConnectionResponse } from './api/api-models';
 import { PanelApiService } from './api/panel-api.service';
 import { toPanelClient, toPanelMessage } from './api/panel-mappers';
 import { PanelMessage } from './conversation';
@@ -26,6 +27,7 @@ export class PanelStore {
   });
   private readonly loading = signal(false);
   private readonly error = signal<string | null>(null);
+  private readonly businessConnections = signal<BusinessConnectionResponse[]>([]);
   private eventsSubscription: Subscription | null = null;
 
   readonly clients = computed(() => this.state().clients);
@@ -39,6 +41,7 @@ export class PanelStore {
   readonly messages = computed(() => this.state().messages);
   readonly isLoading = this.loading.asReadonly();
   readonly errorMessage = this.error.asReadonly();
+  readonly connections = this.businessConnections.asReadonly();
 
   loadClients(): void {
     this.loading.set(true);
@@ -51,6 +54,13 @@ export class PanelStore {
         this.loading.set(false);
       },
       error: (error: ApiError) => this.fail(error),
+    });
+  }
+
+  loadConnections(): void {
+    this.api.listBusinessConnections().subscribe({
+      next: (connections) => this.businessConnections.set(connections),
+      error: (error: ApiError) => this.error.set(error.message),
     });
   }
 
@@ -148,6 +158,7 @@ export class PanelStore {
         );
         break;
       case 'message.delivery_changed':
+      case 'message.deleted':
         this.state.update((state) =>
           applyDeliveryChanged(
             state,
@@ -155,6 +166,16 @@ export class PanelStore {
             toPanelMessage(event.message),
           ),
         );
+        break;
+      case 'business.connection_changed':
+        this.businessConnections.update((connections) => [
+          ...connections.filter(
+            (current) =>
+              current.businessConnectionId !==
+              event.connection.businessConnectionId,
+          ),
+          event.connection,
+        ]);
         break;
     }
   }

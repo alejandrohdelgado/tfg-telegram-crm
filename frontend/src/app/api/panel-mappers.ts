@@ -12,6 +12,8 @@ export function toPanelClient(response: ClientSummaryResponse): PanelClient {
     name: response.name,
     unreadCount: response.unreadCount,
     lastMessageAt: response.lastMessageAt,
+    channel: response.channel,
+    canReply: response.canReply,
   };
 }
 
@@ -24,5 +26,6 @@ export function toPanelMessage(response: MessageResponse): PanelMessage {
     deliveryStatus: response.deliveryStatus,
     readByAdvisor: response.readByAdvisor,
     createdAt: response.createdAt,
+    deletedAt: response.deletedAt,
   };
 }

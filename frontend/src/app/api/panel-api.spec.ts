@@ -20,6 +20,7 @@ const MESSAGE = {
   sentAt: null,
   deliveredAt: null,
   readAt: null,
+  deletedAt: null,
 };
 
 describe('PanelApiService', () => {
@@ -44,6 +45,16 @@ describe('PanelApiService', () => {
     service.listClients().subscribe((clients) => expect(clients).toEqual([]));
 
     const request = http.expectOne('http://api.test/api/v1/clients');
+    expect(request.request.method).toBe('GET');
+    request.flush([]);
+  });
+
+  it('lists business connections with GET', () => {
+    service.listBusinessConnections().subscribe();
+
+    const request = http.expectOne(
+      'http://api.test/api/v1/business/connections',
+    );
     expect(request.request.method).toBe('GET');
     request.flush([]);
   });

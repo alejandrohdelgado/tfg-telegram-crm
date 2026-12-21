@@ -30,8 +30,17 @@ export class App implements OnInit, OnDestroy {
     this.store.clients().reduce((total, client) => total + client.unreadCount, 0),
   );
 
+  protected readonly businessLabel = computed(() => {
+    const connections = this.store.connections();
+    if (!connections.length) return 'Business sin conectar';
+    return connections.some((connection) => connection.enabled)
+      ? 'Business conectado'
+      : 'Business inactivo';
+  });
+
   ngOnInit(): void {
     this.store.loadClients();
+    this.store.loadConnections();
     this.store.connectEvents();
   }
 
@@ -50,7 +59,12 @@ export class App implements OnInit, OnDestroy {
 
   protected canSend(): boolean {
     const text = this.draft().trim();
-    return text.length > 0 && text.length <= 4096 && !this.sending();
+    return (
+      text.length > 0 &&
+      text.length <= 4096 &&
+      !this.sending() &&
+      this.store.selectedClient()?.canReply !== false
+    );
   }
 
   protected send(event: Event): void {

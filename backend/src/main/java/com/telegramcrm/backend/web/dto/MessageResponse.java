@@ -19,5 +19,6 @@ public record MessageResponse(
         OffsetDateTime createdAt,
         OffsetDateTime sentAt,
         OffsetDateTime deliveredAt,
-        OffsetDateTime readAt) {
+        OffsetDateTime readAt,
+        OffsetDateTime deletedAt) {
 }

@@ -1,17 +1,27 @@
-import { ClientSummaryResponse, MessageResponse } from '../api/api-models';
+import {
+  BusinessConnectionResponse,
+  ClientSummaryResponse,
+  MessageResponse,
+} from '../api/api-models';
 
 export type PanelEvent =
   | { type: 'snapshot'; clients: ClientSummaryResponse[] }
   | {
-      type: 'message.created' | 'message.read' | 'message.delivery_changed';
+      type:
+        | 'message.created'
+        | 'message.read'
+        | 'message.delivery_changed'
+        | 'message.deleted';
       message: MessageResponse;
       client: ClientSummaryResponse;
-    };
+    }
+  | { type: 'business.connection_changed'; connection: BusinessConnectionResponse };
 
 const MESSAGE_EVENTS = [
   'message.created',
   'message.read',
   'message.delivery_changed',
+  'message.deleted',
 ] as const;
 
 export function parsePanelEvent(
@@ -28,6 +38,12 @@ export function parsePanelEvent(
   if (eventName === 'snapshot') {
     return Array.isArray(payload)
       ? { type: 'snapshot', clients: payload as ClientSummaryResponse[] }
+      : null;
+  }
+
+  if (eventName === 'business.connection_changed') {
+    return isBusinessConnection(payload)
+      ? { type: 'business.connection_changed', connection: payload }
       : null;
   }
 
@@ -54,4 +70,9 @@ function isMessagePayload(
     typeof record['client'] === 'object' &&
     record['client'] !== null
   );
+}
+
+function isBusinessConnection(value: unknown): value is BusinessConnectionResponse {
+  if (typeof value !== 'object' || value === null) return false;
+  return typeof (value as Record<string, unknown>)['businessConnectionId'] === 'string';
 }

@@ -7,9 +7,12 @@
         <p>Conversaciones de Telegram</p>
       </div>
     </div>
-    <span class="unread-pill" aria-live="polite">
-      {{ unreadTotal() }} sin leer
-    </span>
+    <div class="topbar-actions">
+      <span class="connection-chip">{{ businessLabel() }}</span>
+      <span class="unread-pill" aria-live="polite">
+        {{ unreadTotal() }} sin leer
+      </span>
+    </div>
   </header>
 
   @if (store.errorMessage(); as error) {
@@ -87,6 +90,13 @@
           </div>
         </header>
 
+        @if (!client.canReply) {
+          <p class="reply-blocked" role="status">
+            No se puede responder: la ventana de 24 h está cerrada o la conexión
+            está inactiva.
+          </p>
+        }
+
         @if (store.isLoading()) {
           <p class="state" role="status">Cargando mensajes…</p>
         } @else if (!store.messages().length) {
@@ -95,7 +105,10 @@
           <ul #messageList class="message-list">
             @for (message of store.messages(); track message.id) {
               <li class="message" [attr.data-sender]="message.sender">
-                <div class="bubble">
+                <div class="bubble" [class.deleted]="message.deletedAt">
+                  @if (message.deletedAt) {
+                    <span class="deleted-note">Mensaje borrado en Telegram</span>
+                  }
                   <p>{{ message.text }}</p>
                   <footer>
                     <time>{{ message.createdAt | date: 'shortTime' }}</time>

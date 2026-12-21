@@ -1,5 +1,7 @@
 export type MessageSender = 'client' | 'advisor';
 
+export type ConversationChannel = 'BOT' | 'BUSINESS';
+
 export type DeliveryStatus = 'PENDING' | 'SENT' | 'DELIVERED' | 'FAILED' | 'READ';
 
 export interface PanelClient {
@@ -7,6 +9,8 @@ export interface PanelClient {
   name: string;
   unreadCount: number;
   lastMessageAt: string | null;
+  channel: ConversationChannel;
+  canReply: boolean;
 }
 
 export interface PanelMessage {
@@ -17,4 +21,5 @@ export interface PanelMessage {
   deliveryStatus: DeliveryStatus;
   readByAdvisor: boolean;
   createdAt: string;
+  deletedAt: string | null;
 }

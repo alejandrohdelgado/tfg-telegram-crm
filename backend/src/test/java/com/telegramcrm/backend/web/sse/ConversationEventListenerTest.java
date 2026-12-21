@@ -9,12 +9,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.telegramcrm.backend.domain.Client;
+import com.telegramcrm.backend.domain.ConversationChannel;
 import com.telegramcrm.backend.domain.Message;
 import com.telegramcrm.backend.domain.MessageSender;
 import com.telegramcrm.backend.service.ClientSummary;
 import com.telegramcrm.backend.service.event.ConversationEventBroadcaster;
 import com.telegramcrm.backend.service.event.ConversationEventPayloadService;
 import com.telegramcrm.backend.service.event.MessageCreatedEvent;
+import com.telegramcrm.backend.service.event.MessageDeletedEvent;
 import com.telegramcrm.backend.service.event.MessageDeliveryStatusChangedEvent;
 import com.telegramcrm.backend.service.event.MessageEventData;
 import com.telegramcrm.backend.service.event.MessageReadEvent;
@@ -112,6 +114,14 @@ class ConversationEventListenerTest {
         verify(broadcaster, never()).broadcast(any(), any());
     }
 
+    @Test
+    void committedMessageDeletionBroadcastsDeletedEvent() {
+        transactionTemplate.executeWithoutResult(
+                status -> publisher.publishEvent(new MessageDeletedEvent(messageId)));
+
+        capturedPayload(SseEventNames.MESSAGE_DELETED);
+    }
+
     private MessageEventResponse capturedPayload(String eventName) {
         ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
         verify(broadcaster).broadcast(eq(eventName), captor.capture());
@@ -123,6 +133,7 @@ class ConversationEventListenerTest {
         Message message = new Message(client, MessageSender.CLIENT, "Hola");
         return new MessageEventData(
                 message,
-                new ClientSummary(UUID.randomUUID(), "Ana", 42L, 3, OffsetDateTime.now()));
+                new ClientSummary(UUID.randomUUID(), "Ana", 42L, 3,
+                        OffsetDateTime.now(), ConversationChannel.BOT, true));
     }
 }

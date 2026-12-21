@@ -35,6 +35,8 @@ describe('PanelEventsService', () => {
     telegramChatId: 42,
     unreadCount: 1,
     lastMessageAt: '2026-12-16T10:00:00Z',
+    channel: 'BOT',
+    canReply: true,
   };
   const MESSAGE = {
     id: 'm1',
@@ -48,6 +50,7 @@ describe('PanelEventsService', () => {
     sentAt: null,
     deliveredAt: null,
     readAt: null,
+    deletedAt: null,
   };
 
   let source: FakeEventSource;
@@ -113,6 +116,35 @@ describe('PanelEventsService', () => {
     );
 
     expect(received[0].type).toBe('message.delivery_changed');
+  });
+
+  it('parses a business connection change', () => {
+    service.connect();
+
+    source.emit(
+      'business.connection_changed',
+      JSON.stringify({
+        businessConnectionId: 'b1',
+        username: 'asesor',
+        enabled: true,
+        canReply: true,
+        canReadMessages: true,
+        updatedAt: '2026-12-17T10:00:00Z',
+      }),
+    );
+
+    expect(received[0].type).toBe('business.connection_changed');
+  });
+
+  it('parses a deleted message', () => {
+    service.connect();
+
+    source.emit(
+      'message.deleted',
+      JSON.stringify({ message: MESSAGE, client: CLIENT }),
+    );
+
+    expect(received[0].type).toBe('message.deleted');
   });
 
   it('ignores malformed payloads', () => {

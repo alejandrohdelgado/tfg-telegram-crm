@@ -40,6 +40,8 @@ const CLIENT = {
   telegramChatId: 42,
   unreadCount: 1,
   lastMessageAt: '2026-12-16T10:00:00Z',
+  channel: 'BOT',
+  canReply: true,
 };
 
 function messageResponse(
@@ -57,6 +59,7 @@ function messageResponse(
     sentAt: null,
     deliveredAt: null,
     readAt: null,
+    deletedAt: null,
     ...overrides,
   };
 }
@@ -94,6 +97,8 @@ describe('PanelStore', () => {
         name: 'Ana',
         unreadCount: 1,
         lastMessageAt: '2026-12-16T10:00:00Z',
+        channel: 'BOT',
+        canReply: true,
       },
     ]);
     expect(store.isLoading()).toBe(false);
@@ -281,6 +286,45 @@ describe('PanelStore', () => {
     );
 
     expect(store.messages()[0].deliveryStatus).toBe('FAILED');
+  });
+
+  it('applies a business connection event', () => {
+    store.connectEvents();
+
+    source.emit(
+      'business.connection_changed',
+      JSON.stringify({
+        businessConnectionId: 'b1',
+        username: 'asesor',
+        enabled: true,
+        canReply: true,
+        canReadMessages: true,
+        updatedAt: '2026-12-17T10:00:00Z',
+      }),
+    );
+
+    expect(store.connections()).toHaveLength(1);
+    expect(store.connections()[0].businessConnectionId).toBe('b1');
+  });
+
+  it('marks a message as deleted from an SSE event', () => {
+    store.selectClient('c1');
+    http.expectOne(`${base}/api/v1/clients/c1/messages`).flush([]);
+    store.connectEvents();
+
+    source.emit(
+      'message.created',
+      JSON.stringify({ message: messageResponse(), client: CLIENT }),
+    );
+    source.emit(
+      'message.deleted',
+      JSON.stringify({
+        message: messageResponse({ deletedAt: '2026-12-17T10:05:00Z' }),
+        client: CLIENT,
+      }),
+    );
+
+    expect(store.messages()[0].deletedAt).toBe('2026-12-17T10:05:00Z');
   });
 
   it('closes the stream when disconnecting events', () => {

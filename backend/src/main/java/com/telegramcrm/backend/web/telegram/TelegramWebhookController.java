@@ -4,8 +4,16 @@ import com.telegramcrm.backend.config.TelegramProperties;
 import com.telegramcrm.backend.exception.WebhookUnauthorizedException;
 import com.telegramcrm.backend.service.TelegramMessageService;
 import com.telegramcrm.backend.service.TelegramUpdateService;
+import com.telegramcrm.backend.service.business.BusinessConnectionService;
+import com.telegramcrm.backend.service.business.BusinessDeletionService;
+import com.telegramcrm.backend.service.business.BusinessMessageService;
+import com.telegramcrm.backend.telegram.TelegramBusinessContact;
+import com.telegramcrm.backend.telegram.TelegramDeletedMessages;
 import com.telegramcrm.backend.telegram.TelegramIncomingMessage;
 import com.telegramcrm.backend.telegram.TelegramProfile;
+import com.telegramcrm.backend.web.telegram.TelegramWebhookDtos.TelegramBusinessConnectionRequest;
+import com.telegramcrm.backend.web.telegram.TelegramWebhookDtos.TelegramBusinessMessageRequest;
+import com.telegramcrm.backend.web.telegram.TelegramWebhookDtos.TelegramDeletedBusinessMessagesRequest;
 import com.telegramcrm.backend.web.telegram.TelegramWebhookDtos.TelegramMessageRequest;
 import com.telegramcrm.backend.web.telegram.TelegramWebhookDtos.TelegramUpdateRequest;
 import java.nio.charset.StandardCharsets;
@@ -26,14 +34,23 @@ public class TelegramWebhookController {
 
     private final TelegramUpdateService updateService;
     private final TelegramMessageService messageService;
+    private final BusinessConnectionService businessConnectionService;
+    private final BusinessMessageService businessMessageService;
+    private final BusinessDeletionService businessDeletionService;
     private final TelegramProperties properties;
 
     public TelegramWebhookController(
             TelegramUpdateService updateService,
             TelegramMessageService messageService,
+            BusinessConnectionService businessConnectionService,
+            BusinessMessageService businessMessageService,
+            BusinessDeletionService businessDeletionService,
             TelegramProperties properties) {
         this.updateService = updateService;
         this.messageService = messageService;
+        this.businessConnectionService = businessConnectionService;
+        this.businessMessageService = businessMessageService;
+        this.businessDeletionService = businessDeletionService;
         this.properties = properties;
     }
 
@@ -47,6 +64,19 @@ public class TelegramWebhookController {
             throw new IllegalArgumentException("update_id es obligatorio");
         }
         if (!updateService.claim(request.updateId())) {
+            return ResponseEntity.ok().build();
+        }
+        if (request.businessConnection() != null) {
+            handleBusinessConnection(request.updateId(), request.businessConnection());
+            return ResponseEntity.ok().build();
+        }
+        if (request.businessMessage() != null) {
+            handleBusinessMessage(request.updateId(), request.businessMessage());
+            return ResponseEntity.ok().build();
+        }
+        if (request.deletedBusinessMessages() != null) {
+            handleDeletedBusinessMessages(
+                    request.updateId(), request.deletedBusinessMessages());
             return ResponseEntity.ok().build();
         }
         TelegramMessageRequest message = request.message();
@@ -64,6 +94,66 @@ public class TelegramWebhookController {
                         message.from() != null ? message.from().lastName() : null,
                         message.from() != null ? message.from().username() : null)));
         return ResponseEntity.ok().build();
+    }
+
+    private void handleBusinessConnection(
+            long updateId,
+            TelegramBusinessConnectionRequest connection) {
+        if (connection.id() == null
+                || connection.user() == null
+                || connection.user().id() == null) {
+            throw new IllegalArgumentException("La conexión Business no es válida");
+        }
+        businessConnectionService.upsert(
+                connection.id(),
+                connection.user().id(),
+                connection.user().username(),
+                Boolean.TRUE.equals(connection.isEnabled()),
+                Boolean.TRUE.equals(connection.canReply()));
+        updateService.markProcessed(updateId, "BUSINESS_CONNECTION");
+    }
+
+    private void handleBusinessMessage(
+            long updateId,
+            TelegramBusinessMessageRequest message) {
+        if (message.businessConnectionId() == null
+                || message.chat() == null
+                || message.chat().id() == null) {
+            updateService.markProcessed(updateId, "IGNORED");
+            return;
+        }
+        if (!"private".equals(message.chat().type())) {
+            updateService.markProcessed(updateId, "IGNORED");
+            return;
+        }
+        businessMessageService.handle(updateId, new TelegramBusinessContact(
+                message.businessConnectionId(),
+                message.chat().id(),
+                message.from() != null && message.from().id() != null
+                        ? message.from().id()
+                        : 0L,
+                message.messageId(),
+                message.text(),
+                new TelegramProfile(
+                        message.from() != null ? message.from().firstName() : null,
+                        message.from() != null ? message.from().lastName() : null,
+                        message.from() != null ? message.from().username() : null)));
+    }
+
+    private void handleDeletedBusinessMessages(
+            long updateId,
+            TelegramDeletedBusinessMessagesRequest deleted) {
+        if (deleted.businessConnectionId() == null
+                || deleted.chat() == null
+                || deleted.chat().id() == null) {
+            updateService.markProcessed(updateId, "IGNORED");
+            return;
+        }
+        businessDeletionService.markDeleted(new TelegramDeletedMessages(
+                deleted.businessConnectionId(),
+                deleted.chat().id(),
+                deleted.messageIds()));
+        updateService.markProcessed(updateId, "DELETED");
     }
 
     private void requireValidSecret(String provided) {

@@ -3,6 +3,7 @@ import { computed, signal } from '@angular/core';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
+import { BusinessConnectionResponse } from './api/api-models';
 import { PanelClient, PanelMessage } from './conversation';
 import { PanelStore } from './panel-store';
 
@@ -12,6 +13,7 @@ function createStore() {
   const messages = signal<PanelMessage[]>([]);
   const loading = signal(false);
   const error = signal<string | null>(null);
+  const connections = signal<BusinessConnectionResponse[]>([]);
   const store = {
     clients: clients.asReadonly(),
     selectedClientId: selectedId.asReadonly(),
@@ -21,14 +23,16 @@ function createStore() {
     messages: messages.asReadonly(),
     isLoading: loading.asReadonly(),
     errorMessage: error.asReadonly(),
+    connections: connections.asReadonly(),
     loadClients: vi.fn(),
+    loadConnections: vi.fn(),
     connectEvents: vi.fn(),
     disconnectEvents: vi.fn(),
     selectClient: vi.fn(),
     sendMessage: vi.fn(() => of(true)),
     retryMessage: vi.fn(),
   } as unknown as PanelStore;
-  return { store, clients, selectedId, messages, loading, error };
+  return { store, clients, selectedId, messages, loading, error, connections };
 }
 
 const CLIENT: PanelClient = {
@@ -36,6 +40,8 @@ const CLIENT: PanelClient = {
   name: 'Ana López',
   unreadCount: 2,
   lastMessageAt: '2026-12-16T10:00:00Z',
+  channel: 'BOT',
+  canReply: true,
 };
 
 function panelMessage(overrides: Partial<PanelMessage> = {}): PanelMessage {
@@ -47,6 +53,7 @@ function panelMessage(overrides: Partial<PanelMessage> = {}): PanelMessage {
     deliveryStatus: 'DELIVERED',
     readByAdvisor: false,
     createdAt: '2026-12-16T10:00:00Z',
+    deletedAt: null,
     ...overrides,
   };
 }
@@ -67,6 +74,7 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect(fake.store.loadClients).toHaveBeenCalled();
+    expect(fake.store.loadConnections).toHaveBeenCalled();
     expect(fake.store.connectEvents).toHaveBeenCalled();
   });
 
@@ -181,6 +189,42 @@ describe('App', () => {
     ) as HTMLElement;
 
     expect(status.textContent).toContain('Cargando mensajes');
+  });
+
+  it('disables the composer when the conversation cannot reply', () => {
+    fake.clients.set([{ ...CLIENT, canReply: false }]);
+    fake.selectedId.set('c1');
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const textarea = fixture.nativeElement.querySelector(
+      '#message-draft',
+    ) as HTMLTextAreaElement;
+
+    textarea.value = 'Hola';
+    textarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const button = fixture.nativeElement.querySelector(
+      '.composer button',
+    ) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain(
+      'No se puede responder',
+    );
+  });
+
+  it('marks a deleted message', () => {
+    fake.clients.set([CLIENT]);
+    fake.selectedId.set('c1');
+    fake.messages.set([
+      panelMessage({ deletedAt: '2026-12-16T10:05:00Z' }),
+    ]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('.deleted-note')?.textContent,
+    ).toContain('Mensaje borrado');
   });
 
   it('offers retry only for failed advisor messages', () => {

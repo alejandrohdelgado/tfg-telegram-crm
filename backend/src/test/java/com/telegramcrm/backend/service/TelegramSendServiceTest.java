@@ -5,10 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.telegramcrm.backend.domain.BusinessConnection;
 import com.telegramcrm.backend.domain.Client;
 import com.telegramcrm.backend.domain.Message;
 import com.telegramcrm.backend.domain.MessageDeliveryStatus;
 import com.telegramcrm.backend.repository.MessageRetryRepository;
+import com.telegramcrm.backend.service.business.BusinessConnectionService;
 import com.telegramcrm.backend.service.event.MessageDeliveryStatusChangedEvent;
 import com.telegramcrm.backend.telegram.TelegramApiResponse;
 import com.telegramcrm.backend.telegram.TelegramBotApiClient;
@@ -39,6 +41,9 @@ class TelegramSendServiceTest {
 
     @Autowired
     private MessageRetryService retryService;
+
+    @Autowired
+    private BusinessConnectionService connectionService;
 
     @Autowired
     private ApplicationEvents events;
@@ -105,6 +110,30 @@ class TelegramSendServiceTest {
         assertThat(state.getCycleStatus()).isEqualTo("PENDING");
         assertThat(state.getNextAttemptAt()).isNotNull();
         assertThat(events.stream(MessageDeliveryStatusChangedEvent.class)).hasSize(1);
+    }
+
+    @Test
+    void sendsBusinessAdvisorMessageThroughBusinessConnection() {
+        BusinessConnection connection = connectionService.upsert(
+                "business-1", 555L, "asesor", true, true);
+        Client client = clientService.findOrCreateBusinessClient(
+                connection, 940006L, "Ana");
+        messageService.recordClientMessage(client.getId(), "Consulta");
+        Message message = messageService.recordAdvisorMessage(
+                client.getId(), "Respuesta");
+        when(botApiClient.sendBusinessMessage(
+                "business-1", 940006L, "Respuesta"))
+                .thenReturn(new TelegramApiResponse(true, null, null, null));
+
+        sendService.sendIfAdvisor(message.getId());
+
+        Message updated = messageService.getConversation(client.getId())
+                .stream()
+                .filter(candidate -> candidate.getId().equals(message.getId()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(updated.getDeliveryStatus())
+                .isEqualTo(MessageDeliveryStatus.SENT);
     }
 
     @Test

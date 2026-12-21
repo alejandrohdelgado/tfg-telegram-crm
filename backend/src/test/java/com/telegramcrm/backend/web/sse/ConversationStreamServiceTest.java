@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import com.telegramcrm.backend.config.SseProperties;
 import com.telegramcrm.backend.exception.SnapshotUnavailableException;
 import com.telegramcrm.backend.service.ClientService;
+import com.telegramcrm.backend.domain.ConversationChannel;
 import com.telegramcrm.backend.service.ClientSummary;
 import com.telegramcrm.backend.service.event.ConversationEventBroadcaster;
 import com.telegramcrm.backend.service.event.SseEventNames;
@@ -85,7 +86,8 @@ class ConversationStreamServiceTest {
     }
 
     private static ClientSummary summary(String name) {
-        return new ClientSummary(UUID.randomUUID(), name, 42L, 0, OffsetDateTime.now());
+        return new ClientSummary(UUID.randomUUID(), name, 42L, 0,
+                OffsetDateTime.now(), ConversationChannel.BOT, true);
     }
 
     @SuppressWarnings("unchecked")

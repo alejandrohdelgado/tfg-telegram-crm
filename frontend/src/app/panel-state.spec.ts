@@ -13,7 +13,14 @@ function client(
   unreadCount = 0,
   lastMessageAt: string | null = null,
 ): PanelClient {
-  return { id, name: `Cliente ${id}`, unreadCount, lastMessageAt };
+  return {
+    id,
+    name: `Cliente ${id}`,
+    unreadCount,
+    lastMessageAt,
+    channel: 'BOT',
+    canReply: true,
+  };
 }
 
 function message(id: string, overrides: Partial<PanelMessage> = {}): PanelMessage {
@@ -25,6 +32,7 @@ function message(id: string, overrides: Partial<PanelMessage> = {}): PanelMessag
     deliveryStatus: 'DELIVERED',
     readByAdvisor: false,
     createdAt: '2026-12-16T10:00:00Z',
+    deletedAt: null,
     ...overrides,
   };
 }

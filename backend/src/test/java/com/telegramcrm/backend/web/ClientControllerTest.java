@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.telegramcrm.backend.domain.ConversationChannel;
 import com.telegramcrm.backend.service.ClientService;
 import com.telegramcrm.backend.service.ClientSummary;
 import java.time.OffsetDateTime;
@@ -37,8 +38,10 @@ class ClientControllerTest {
     void listsClientSummariesWithContractFields() throws Exception {
         when(clientService.listSummaries()).thenReturn(List.of(
                 new ClientSummary(FIRST_ID, "Asesoría Canarias", 123456789L, 3,
-                        OffsetDateTime.of(2026, 12, 1, 10, 15, 0, 0, ZoneOffset.UTC)),
-                new ClientSummary(SECOND_ID, "Sin mensajes", 987654321L, 0, null)));
+                        OffsetDateTime.of(2026, 12, 1, 10, 15, 0, 0, ZoneOffset.UTC),
+                        ConversationChannel.BOT, true),
+                new ClientSummary(SECOND_ID, "Sin mensajes", 987654321L, 0, null,
+                        ConversationChannel.BOT, true)));
 
         mockMvc.perform(get("/api/v1/clients"))
                 .andExpect(status().isOk())

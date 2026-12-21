@@ -3,7 +3,11 @@ import { inject, Injectable } from '@angular/core';
 import { catchError, Observable, throwError } from 'rxjs';
 import { API_BASE_URL } from './api.config';
 import { toApiError } from './api-error';
-import { ClientSummaryResponse, MessageResponse } from './api-models';
+import {
+  BusinessConnectionResponse,
+  ClientSummaryResponse,
+  MessageResponse,
+} from './api-models';
 
 @Injectable({ providedIn: 'root' })
 export class PanelApiService {
@@ -13,6 +17,14 @@ export class PanelApiService {
   listClients(): Observable<ClientSummaryResponse[]> {
     return this.http
       .get<ClientSummaryResponse[]>(`${this.baseUrl}/api/v1/clients`)
+      .pipe(catchError((error) => this.fail(error)));
+  }
+
+  listBusinessConnections(): Observable<BusinessConnectionResponse[]> {
+    return this.http
+      .get<BusinessConnectionResponse[]>(
+        `${this.baseUrl}/api/v1/business/connections`,
+      )
       .pipe(catchError((error) => this.fail(error)));
   }
 

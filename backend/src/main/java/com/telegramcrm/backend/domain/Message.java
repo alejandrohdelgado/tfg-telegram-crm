@@ -60,6 +60,12 @@ public class Message {
     @Column(name = "read_at")
     private OffsetDateTime readAt;
 
+    @Column(name = "telegram_message_id")
+    private Long telegramMessageId;
+
+    @Column(name = "deleted_at")
+    private OffsetDateTime deletedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
@@ -179,5 +185,21 @@ public class Message {
 
     public OffsetDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public Long getTelegramMessageId() {
+        return telegramMessageId;
+    }
+
+    public void setTelegramMessageId(Long telegramMessageId) {
+        this.telegramMessageId = telegramMessageId;
+    }
+
+    public OffsetDateTime getDeletedAt() {
+        return deletedAt;
+    }
+
+    public void markDeleted(OffsetDateTime deletedAt) {
+        this.deletedAt = deletedAt;
     }
 }

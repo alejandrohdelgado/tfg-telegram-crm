@@ -9,6 +9,8 @@ describe('toPanelClient', () => {
       telegramChatId: 42,
       unreadCount: 3,
       lastMessageAt: null,
+      channel: 'BOT',
+      canReply: true,
     });
 
     expect(client).toEqual({
@@ -16,6 +18,8 @@ describe('toPanelClient', () => {
       name: 'Ana',
       unreadCount: 3,
       lastMessageAt: null,
+      channel: 'BOT',
+      canReply: true,
     });
   });
 });
@@ -34,6 +38,7 @@ describe('toPanelMessage', () => {
       sentAt: null,
       deliveredAt: '2026-12-16T10:00:01Z',
       readAt: null,
+      deletedAt: null,
     });
 
     expect(message).toEqual({
@@ -44,6 +49,7 @@ describe('toPanelMessage', () => {
       deliveryStatus: 'DELIVERED',
       readByAdvisor: false,
       createdAt: '2026-12-16T10:00:00Z',
+      deletedAt: null,
     });
   });
 
@@ -60,9 +66,11 @@ describe('toPanelMessage', () => {
       sentAt: null,
       deliveredAt: null,
       readAt: null,
+      deletedAt: '2026-12-16T10:05:00Z',
     });
 
     expect(message.sender).toBe('advisor');
+    expect(message.deletedAt).toBe('2026-12-16T10:05:00Z');
     expect(message.deliveryStatus).toBe('FAILED');
   });
 });

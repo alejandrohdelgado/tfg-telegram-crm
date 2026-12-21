@@ -1,16 +1,17 @@
 ﻿# Memoria Viva - Pre-Proyecto Investigación Telegram
 
-> Última actualización: 2026-12-17
+> Última actualización: 2026-12-21
 
 ## Estado Actual
 
-- **SPEC-001 a SPEC-008:** implementadas.
+- **SPEC-001 a SPEC-009:** implementadas.
 - **SPEC-004 (API REST):** cerrada (T01–T09: contrato, DTOs, errores, health, listado, conversación, alta, lectura y CORS). 61 tests en verde.
 - **SPEC-005 (SSE):** cerrada (T01–T10: contrato 1.2.0, eventos, payload, suscriptor, broadcaster, endpoint con snapshot, listener after-commit, latido/ciclo de vida e integración real con dos pestañas). 95 tests en verde.
 - **SPEC-006 (Webhook y onboarding):** cerrada (T01–T14: contrato 1.3.0, idempotencia, webhook, onboarding, mensajes entrantes, tipos no soportados, envío saliente, reintentos, SSE de entrega y prueba de integración). 137 tests en verde.
 - **SPEC-007 (Frontend):** cerrada (T01–T09: modelos, cliente HTTP, reducers, store, SSE, integración, rediseño editorial y accesibilidad). 47 tests de frontend en verde.
 - **SPEC-008 (E2E y hardening):** cerrada (T01–T06: errores 405/415, timeouts de Telegram, auditoría, guion E2E, ejecución real E1–E10 e informe). **Fase 1 completada** el 2026-12-17; 140 tests de backend y 47 de frontend en verde.
-- **SPEC-009 a SPEC-015:** sin documentar; se abrirán una a una.
+- **SPEC-009 (Business Bots):** cerrada (T01–T11: contrato 1.4.0, conexiones múltiples, recepción Business, ventana 24 h, recibos de lectura, borrados, panel y bienvenida Business). 177 tests de backend y 54 de frontend en verde; E2E Business real verificado.
+- **SPEC-010 a SPEC-015:** sin documentar; se abrirán una a una.
 - **Código:** backend con la API REST, SSE y el webhook de Telegram de Fase 1, y frontend Angular conectado a la API y al SSE.
 - **Alcance:** MVP ampliado en dos fases. Ya no es solo texto: incluye Business Bots, botones, medios, checklists, encuestas, rich messages, ediciones/borrados/reacciones y expedientes internos.
 
@@ -41,7 +42,7 @@ Una spec cada vez, con puertas de aprobación:
 
 | Spec | Contenido | Estado |
 |---|---|---|
-| 009 | Business Bots: conexión, permisos, mensajes business, responder en nombre del asesor, recibos de lectura, ventana 24 h, borrados | ⏳ Sin documentar |
+| 009 | Business Bots: conexión, permisos, mensajes business, responder en nombre del asesor, recibos de lectura, ventana 24 h, borrados | ✅ Implementada (T01–T11) |
 | 010 | UX conversacional: botones inline + callbacks, deep links, typing, compartir contacto | ⏳ Sin documentar |
 | 011 | Medios: documentos, fotos y voz; almacenamiento, descarga y visor | ⏳ Sin documentar |
 | 012 | Estructurados: checklists (requiere 009), encuestas/quizzes y rich messages | ⏳ Sin documentar |
@@ -155,6 +156,41 @@ La respuesta esperada de `setWebhook` y `setMyCommands` es `{"ok":true,...}`.
 Si ngrok reinicia y cambia la URL, el webhook anterior deja de recibir mensajes:
 hay que repetir el paso 2. Telegram reintenta las entregas fallidas, y el
 backend las deduplica por `update_id`.
+
+## Cuenta Business del Asesor
+
+Requisitos: cuenta **Telegram Business** (incluida con Premium) y el bot
+conectado desde la configuración de Telegram Business.
+
+1. En **@BotFather**, activa el modo Business para el bot
+   (*Bot Settings → Business Mode*) y revisa los derechos concedidos.
+   Para marcar lecturas, el bot necesita el derecho de lectura de mensajes;
+   para responder, el derecho de respuesta.
+2. En Telegram: *Ajustes → Telegram Business → Chatbots* y conecta el bot
+   a la cuenta del asesor. Repite el proceso por cada cuenta Business.
+3. Registra el webhook incluyendo los tipos Business:
+   ```powershell
+   curl.exe "https://api.telegram.org/bot<BOT_TOKEN>/setWebhook" `
+     -H "Content-Type: application/json" `
+     -d "{\"url\":\"<NGROK_URL>/api/v1/telegram/webhook\",\"secret_token\":\"<WEBHOOK_SECRET>\",\"allowed_updates\":[\"message\",\"business_connection\",\"business_message\",\"deleted_business_messages\"]}"
+   ```
+4. Comprueba el estado:
+   ```powershell
+   curl.exe "https://api.telegram.org/bot<BOT_TOKEN>/getWebhookInfo"
+   curl.exe http://localhost:8080/api/v1/business/connections
+   ```
+
+Limitaciones que se verán en el panel:
+
+- Sin derecho de respuesta o con la ventana de 24 h cerrada, el envío se
+  bloquea con un aviso y el backend responde `409`.
+- Sin derecho de lectura, no se envían recibos de lectura, pero los mensajes
+  se muestran igualmente.
+- Varias cuentas Business se soportan a la vez; cada conversación queda
+  aislada por conexión y chat.
+- Los mensajes que el asesor escriba desde su propia app Business se ignoran:
+  el asesor opera desde el panel.
+- Solo datos sintéticos para las pruebas.
 
 ## Cómo Retomar una Sesión
 

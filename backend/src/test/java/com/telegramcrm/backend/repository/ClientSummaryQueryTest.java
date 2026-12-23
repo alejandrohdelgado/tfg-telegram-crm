@@ -126,6 +126,19 @@ class ClientSummaryQueryTest {
         assertThat(oldSummary.canReply()).isFalse();
     }
 
+    @Test
+    void exposesOriginAndContactOfTheClient() {
+        Client client = new Client(910031L, "Con datos");
+        client.setOrigin("campana");
+        client.setContactPhone("+34600123456");
+        clientRepository.save(client);
+
+        ClientSummary summary = summariesFor(client).getFirst();
+
+        assertThat(summary.origin()).isEqualTo("campana");
+        assertThat(summary.contactPhone()).isEqualTo("+34600123456");
+    }
+
     private void saveMessage(Client client, MessageSender sender, boolean readByAdvisor,
             OffsetDateTime createdAt) {
         Message message = new Message(client, sender, "Mensaje de prueba");

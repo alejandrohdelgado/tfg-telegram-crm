@@ -29,6 +29,11 @@ public class ClientService {
 
     @Transactional
     public Client createClient(Long telegramChatId, String name) {
+        return createClient(telegramChatId, name, null);
+    }
+
+    @Transactional
+    public Client createClient(Long telegramChatId, String name, String origin) {
         if (telegramChatId == null) {
             throw new IllegalArgumentException("telegramChatId es obligatorio");
         }
@@ -39,7 +44,24 @@ public class ClientService {
                 telegramChatId, ConversationChannel.BOT)) {
             throw new DuplicateClientException(telegramChatId);
         }
-        return clientRepository.save(new Client(telegramChatId, name.trim()));
+        Client client = new Client(telegramChatId, name.trim());
+        client.setOrigin(origin);
+        return clientRepository.save(client);
+    }
+
+    @Transactional
+    public Client updateContactPhone(Client client, String phone) {
+        client.setContactPhone(phone);
+        return clientRepository.save(client);
+    }
+
+    @Transactional
+    public Client keepOrSetOrigin(Client client, String origin) {
+        if (origin != null && client.getOrigin() == null) {
+            client.setOrigin(origin);
+            return clientRepository.save(client);
+        }
+        return client;
     }
 
     @Transactional

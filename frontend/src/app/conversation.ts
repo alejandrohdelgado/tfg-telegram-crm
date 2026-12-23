@@ -11,6 +11,8 @@ export interface PanelClient {
   lastMessageAt: string | null;
   channel: ConversationChannel;
   canReply: boolean;
+  origin: string | null;
+  contactPhone: string | null;
 }
 
 export interface PanelMessage {

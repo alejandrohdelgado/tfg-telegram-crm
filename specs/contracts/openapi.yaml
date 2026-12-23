@@ -13,7 +13,7 @@ info:
     - SSE en `GET /api/v1/events`: eventos `snapshot`, `message.created`, `message.read`,
       `message.delivery_changed`, `business.connection_changed` y `message.deleted`.
       Los eventos son efímeros; no hay replay ni `Last-Event-ID`.
-  version: 1.4.0
+  version: 1.5.0
 servers:
   - url: http://localhost:8080
     description: Backend local de desarrollo.
@@ -99,6 +99,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Message'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/clients/{clientId}/typing:
+    post:
+      tags: [Messages]
+      summary: Notificar que el asesor está escribiendo
+      description: |
+        Envía la acción de escritura al chat del cliente como máximo una vez
+        cada intervalo configurado. En conversaciones Business exige que se
+        pueda responder.
+      operationId: notifyTyping
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+      responses:
+        '204':
+          description: Acción enviada o descartada por límite de frecuencia.
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -390,6 +410,14 @@ components:
           type: [string, 'null']
           format: date-time
           description: Fecha del último mensaje; nula si el cliente no tiene mensajes.
+        origin:
+          type: [string, 'null']
+          maxLength: 64
+          description: Origen del alta desde un deep link validado.
+        contactPhone:
+          type: [string, 'null']
+          maxLength: 32
+          description: Teléfono compartido por el cliente.
     Message:
       type: object
       description: Mensaje de una conversación.
@@ -457,6 +485,15 @@ components:
           type: integer
           format: int64
           minimum: 0
+        callback_query:
+          type: [object, 'null']
+          required: [id, data]
+          properties:
+            id:
+              type: string
+            data:
+              type: string
+              maxLength: 64
         message:
           type: [object, 'null']
           properties:
@@ -478,6 +515,14 @@ components:
                   enum: [private, group, supergroup, channel]
             text:
               type: [string, 'null']
+            contact:
+              type: [object, 'null']
+              properties:
+                phone_number:
+                  type: string
+                user_id:
+                  type: integer
+                  format: int64
     BusinessConnection:
       type: object
       description: Conexión del bot con una cuenta Business del asesor.

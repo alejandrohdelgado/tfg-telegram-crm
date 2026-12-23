@@ -64,7 +64,7 @@ class ConversationMapperTest {
     void mapsClientSummaryWithMessages() {
         ClientSummary summary = new ClientSummary(
                 CLIENT_ID, "Asesoría Canarias", 123456789L, 3, CREATED_AT.plusHours(1),
-                ConversationChannel.BOT, true);
+                ConversationChannel.BOT, true, "campana", "+34600123456");
 
         ClientSummaryResponse response = ConversationMapper.toClientSummaryResponse(summary);
 
@@ -75,13 +75,15 @@ class ConversationMapperTest {
         assertThat(response.lastMessageAt()).isEqualTo(CREATED_AT.plusHours(1));
         assertThat(response.channel()).isEqualTo(ConversationChannel.BOT);
         assertThat(response.canReply()).isTrue();
+        assertThat(response.origin()).isEqualTo("campana");
+        assertThat(response.contactPhone()).isEqualTo("+34600123456");
     }
 
     @Test
     void mapsClientSummaryWithoutMessages() {
         ClientSummary summary = new ClientSummary(
                 CLIENT_ID, "Cliente sin historial", 987654321L, 0, null,
-                ConversationChannel.BOT, true);
+                ConversationChannel.BOT, true, null, null);
 
         ClientSummaryResponse response = ConversationMapper.toClientSummaryResponse(summary);
 

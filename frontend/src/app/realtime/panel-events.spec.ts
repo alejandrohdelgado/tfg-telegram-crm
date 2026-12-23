@@ -37,6 +37,8 @@ describe('PanelEventsService', () => {
     lastMessageAt: '2026-12-16T10:00:00Z',
     channel: 'BOT',
     canReply: true,
+    origin: null,
+    contactPhone: null,
   };
   const MESSAGE = {
     id: 'm1',

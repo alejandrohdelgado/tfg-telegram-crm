@@ -10,6 +10,8 @@ export interface ClientSummaryResponse {
   lastMessageAt: string | null;
   channel: ApiConversationChannel;
   canReply: boolean;
+  origin: string | null;
+  contactPhone: string | null;
 }
 
 export interface MessageResponse {

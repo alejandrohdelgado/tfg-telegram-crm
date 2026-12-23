@@ -42,6 +42,8 @@ const CLIENT = {
   lastMessageAt: '2026-12-16T10:00:00Z',
   channel: 'BOT',
   canReply: true,
+  origin: null,
+  contactPhone: null,
 };
 
 function messageResponse(
@@ -99,6 +101,8 @@ describe('PanelStore', () => {
         lastMessageAt: '2026-12-16T10:00:00Z',
         channel: 'BOT',
         canReply: true,
+        origin: null,
+        contactPhone: null,
       },
     ]);
     expect(store.isLoading()).toBe(false);
@@ -333,6 +337,27 @@ describe('PanelStore', () => {
     store.disconnectEvents();
 
     expect(source.closed).toBe(true);
+  });
+
+  it('notifies typing through the API', () => {
+    store.notifyTyping('c1');
+
+    const request = http.expectOne(`${base}/api/v1/clients/c1/typing`);
+    expect(request.request.method).toBe('POST');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('ignores typing errors', () => {
+    store.notifyTyping('c1');
+
+    http
+      .expectOne(`${base}/api/v1/clients/c1/typing`)
+      .flush(
+        { detail: 'Fallo' },
+        { status: 500, statusText: 'Internal Server Error' },
+      );
+
+    expect(store.errorMessage()).toBeNull();
   });
 
   it('does not retry a message that is not failed', () => {

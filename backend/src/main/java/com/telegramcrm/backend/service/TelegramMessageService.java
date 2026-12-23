@@ -19,35 +19,40 @@ public class TelegramMessageService {
     private final TelegramBotApiClient botApiClient;
     private final TelegramProperties properties;
     private final TelegramUpdateService updateService;
+    private final DeepLinkService deepLinkService;
 
     public TelegramMessageService(
             TelegramOnboardingService onboardingService,
             MessageService messageService,
             TelegramBotApiClient botApiClient,
             TelegramProperties properties,
-            TelegramUpdateService updateService) {
+            TelegramUpdateService updateService,
+            DeepLinkService deepLinkService) {
         this.onboardingService = onboardingService;
         this.messageService = messageService;
         this.botApiClient = botApiClient;
         this.properties = properties;
         this.updateService = updateService;
+        this.deepLinkService = deepLinkService;
     }
 
     @Transactional
     public void handle(long updateId, TelegramIncomingMessage incoming) {
-        boolean startCommand = "/start".equals(incoming.text());
+        String incomingText = incoming.text() == null ? null : incoming.text().trim();
+        boolean startCommand = incomingText != null && incomingText.startsWith("/start");
+        String origin = deepLinkService.parseStartPayload(incomingText).orElse(null);
         Client client = onboardingService.onboard(
-                incoming.chatId(), incoming.profile(), startCommand);
+                incoming.chatId(), incoming.profile(), startCommand, origin);
         if (startCommand) {
             updateService.markProcessed(updateId, "START");
             return;
         }
-        if (incoming.text() == null || incoming.text().isBlank()) {
+        if (incomingText == null || incomingText.isBlank()) {
             sendSafely(incoming.chatId(), properties.unsupportedMessage());
             updateService.markProcessed(updateId, "IGNORED");
             return;
         }
-        String text = incoming.text().trim();
+        String text = incomingText;
         if (text.length() > 4096) {
             sendSafely(incoming.chatId(), properties.unsupportedMessage());
             updateService.markProcessed(updateId, "IGNORED");

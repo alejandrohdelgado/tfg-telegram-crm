@@ -87,6 +87,12 @@
           <div>
             <h2>{{ client.name }}</h2>
             <p>Canal de Telegram</p>
+            @if (client.origin) {
+              <p>Origen: {{ client.origin }}</p>
+            }
+            @if (client.contactPhone) {
+              <p>Contacto: {{ client.contactPhone }}</p>
+            }
           </div>
         </header>
 

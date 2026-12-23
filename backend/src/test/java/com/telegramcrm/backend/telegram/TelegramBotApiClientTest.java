@@ -52,7 +52,7 @@ class TelegramBotApiClientTest {
     }
 
     @Test
-    void sendsWelcomeWithReplyKeyboard() {
+    void sendsWelcomeWithInlineMenu() {
         server.expect(requestTo(
                         "https://api.telegram.org/bot123:test/sendMessage"))
                 .andExpect(method(HttpMethod.POST))
@@ -61,18 +61,32 @@ class TelegramBotApiClientTest {
                           "chat_id": 42,
                           "text": "Bienvenida",
                           "reply_markup": {
-                            "keyboard": [
-                              ["Tengo una consulta"],
-                              ["Quiero hablar con el asesor"]
-                            ],
-                            "resize_keyboard": true,
-                            "one_time_keyboard": false
+                            "inline_keyboard": [
+                              [{"text": "Tengo una consulta",
+                                "callback_data": "menu:consulta"}],
+                              [{"text": "Quiero hablar con el asesor",
+                                "callback_data": "menu:asesor"}]
+                            ]
                           }
                         }
                         """))
                 .andRespond(withSuccess("{\"ok\":true}", MediaType.APPLICATION_JSON));
 
         assertTrue(client.sendWelcome(42, "Bienvenida").ok());
+        server.verify();
+    }
+
+    @Test
+    void answersCallbackQuery() {
+        server.expect(requestTo(
+                        "https://api.telegram.org/bot123:test/answerCallbackQuery"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().json("""
+                        {"callback_query_id":"cb-1","text":"Respuesta"}
+                        """))
+                .andRespond(withSuccess("{\"ok\":true}", MediaType.APPLICATION_JSON));
+
+        assertTrue(client.answerCallbackQuery("cb-1", "Respuesta").ok());
         server.verify();
     }
 
@@ -145,12 +159,12 @@ class TelegramBotApiClientTest {
                           "chat_id": 42,
                           "text": "Bienvenida",
                           "reply_markup": {
-                            "keyboard": [
-                              ["Tengo una consulta"],
-                              ["Quiero hablar con el asesor"]
-                            ],
-                            "resize_keyboard": true,
-                            "one_time_keyboard": false
+                            "inline_keyboard": [
+                              [{"text": "Tengo una consulta",
+                                "callback_data": "menu:consulta"}],
+                              [{"text": "Quiero hablar con el asesor",
+                                "callback_data": "menu:asesor"}]
+                            ]
                           }
                         }
                         """))

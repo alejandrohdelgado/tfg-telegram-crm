@@ -31,6 +31,7 @@ function createStore() {
     selectClient: vi.fn(),
     sendMessage: vi.fn(() => of(true)),
     retryMessage: vi.fn(),
+    notifyTyping: vi.fn(),
   } as unknown as PanelStore;
   return { store, clients, selectedId, messages, loading, error, connections };
 }
@@ -42,6 +43,8 @@ const CLIENT: PanelClient = {
   lastMessageAt: '2026-12-16T10:00:00Z',
   channel: 'BOT',
   canReply: true,
+  origin: null,
+  contactPhone: null,
 };
 
 function panelMessage(overrides: Partial<PanelMessage> = {}): PanelMessage {
@@ -225,6 +228,40 @@ describe('App', () => {
     expect(
       fixture.nativeElement.querySelector('.deleted-note')?.textContent,
     ).toContain('Mensaje borrado');
+  });
+
+  it('throttles typing notifications while writing', () => {
+    fake.clients.set([CLIENT]);
+    fake.selectedId.set('c1');
+    vi.useFakeTimers();
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const textarea = fixture.nativeElement.querySelector(
+      '#message-draft',
+    ) as HTMLTextAreaElement;
+
+    vi.setSystemTime(new Date(1000));
+    textarea.value = 'H';
+    textarea.dispatchEvent(new Event('input'));
+    vi.setSystemTime(new Date(2000));
+    textarea.value = 'Ho';
+    textarea.dispatchEvent(new Event('input'));
+    vi.useRealTimers();
+
+    expect(fake.store.notifyTyping).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows origin and contact in the conversation header', () => {
+    fake.clients.set([
+      { ...CLIENT, origin: 'campana', contactPhone: '+34600123456' },
+    ]);
+    fake.selectedId.set('c1');
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Origen: campana');
+    expect(text).toContain('Contacto: +34600123456');
   });
 
   it('offers retry only for failed advisor messages', () => {

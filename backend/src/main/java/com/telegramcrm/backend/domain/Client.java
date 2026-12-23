@@ -39,6 +39,12 @@ public class Client {
     @JoinColumn(name = "business_connection_id")
     private BusinessConnection businessConnection;
 
+    @Column(name = "origin", length = 64)
+    private String origin;
+
+    @Column(name = "contact_phone", length = 32)
+    private String contactPhone;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
@@ -111,5 +117,21 @@ public class Client {
 
     public BusinessConnection getBusinessConnection() {
         return businessConnection;
+    }
+
+    public String getOrigin() {
+        return origin;
+    }
+
+    public void setOrigin(String origin) {
+        this.origin = origin;
+    }
+
+    public String getContactPhone() {
+        return contactPhone;
+    }
+
+    public void setContactPhone(String contactPhone) {
+        this.contactPhone = contactPhone;
     }
 }

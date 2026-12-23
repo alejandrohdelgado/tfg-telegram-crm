@@ -11,14 +11,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.telegramcrm.backend.config.TelegramProperties;
+import com.telegramcrm.backend.service.CallbackService;
+import com.telegramcrm.backend.service.ContactService;
 import com.telegramcrm.backend.service.TelegramMessageService;
 import com.telegramcrm.backend.service.TelegramUpdateService;
 import com.telegramcrm.backend.service.business.BusinessConnectionService;
 import com.telegramcrm.backend.service.business.BusinessDeletionService;
 import com.telegramcrm.backend.service.business.BusinessMessageService;
 import com.telegramcrm.backend.telegram.TelegramBusinessContact;
+import com.telegramcrm.backend.telegram.TelegramCallback;
+import com.telegramcrm.backend.telegram.TelegramContact;
 import com.telegramcrm.backend.telegram.TelegramDeletedMessages;
-import com.telegramcrm.backend.telegram.TelegramProfile;
 import com.telegramcrm.backend.telegram.TelegramIncomingMessage;
 import com.telegramcrm.backend.telegram.TelegramProfile;
 import org.junit.jupiter.api.Test;
@@ -54,6 +57,12 @@ class TelegramWebhookControllerTest {
 
     @MockitoBean
     private BusinessDeletionService businessDeletionService;
+
+    @MockitoBean
+    private CallbackService callbackService;
+
+    @MockitoBean
+    private ContactService contactService;
 
     @Test
     void rejectsMissingSecret() throws Exception {
@@ -176,6 +185,48 @@ class TelegramWebhookControllerTest {
         verify(businessDeletionService).markDeleted(
                 new TelegramDeletedMessages("b1", 7001L, java.util.List.of(31L, 32L)));
         verify(updateService).markProcessed(22L, "DELETED");
+    }
+
+    @Test
+    void routesCallbackQueryUpdate() throws Exception {
+        when(updateService.claim(23L)).thenReturn(true);
+
+        mockMvc.perform(post("/api/v1/telegram/webhook")
+                        .header(SECRET_HEADER, "test-secret")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"update_id":23,"callback_query":
+                                 {"id":"cb-1","from":{"id":7002,"first_name":"Ana"},
+                                  "message":{"message_id":5,
+                                   "chat":{"id":7001,"type":"private"}},
+                                  "data":"menu:consulta"}}
+                                """))
+                .andExpect(status().isOk());
+
+        verify(callbackService).handle(23L, new TelegramCallback(
+                "cb-1", 7001L, 7002L, null, "menu:consulta",
+                new TelegramProfile("Ana", null, null)));
+    }
+
+    @Test
+    void routesContactUpdate() throws Exception {
+        when(updateService.claim(24L)).thenReturn(true);
+
+        mockMvc.perform(post("/api/v1/telegram/webhook")
+                        .header(SECRET_HEADER, "test-secret")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"update_id":24,"message":
+                                 {"chat":{"id":7001,"type":"private"},
+                                  "from":{"id":7002,"first_name":"Ana"},
+                                  "contact":{"phone_number":"+34600123456",
+                                   "user_id":7002,"first_name":"Ana"}}}
+                                """))
+                .andExpect(status().isOk());
+
+        verify(contactService).handle(24L, new TelegramContact(
+                7001L, 7002L, null, 7002L, "+34600123456",
+                new TelegramProfile("Ana", null, null)));
     }
 
     @Test

@@ -27,9 +27,17 @@ public class TelegramOnboardingService {
 
     @Transactional
     public Client onboard(long chatId, TelegramProfile profile, boolean startCommand) {
+        return onboard(chatId, profile, startCommand, null);
+    }
+
+    @Transactional
+    public Client onboard(
+            long chatId, TelegramProfile profile, boolean startCommand, String origin) {
         Optional<Client> existing = clientService.findByTelegramChatId(chatId);
-        Client client = existing.orElseGet(
-                () -> clientService.createClient(chatId, displayName(chatId, profile)));
+        Client client = existing
+                .map(current -> clientService.keepOrSetOrigin(current, origin))
+                .orElseGet(() -> clientService.createClient(
+                        chatId, displayName(chatId, profile), origin));
         if (startCommand || existing.isEmpty()) {
             botApiClient.sendWelcome(chatId, properties.welcomeMessage());
         }

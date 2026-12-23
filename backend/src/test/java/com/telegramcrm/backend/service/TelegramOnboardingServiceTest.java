@@ -74,6 +74,34 @@ class TelegramOnboardingServiceTest {
     }
 
     @Test
+    void storesOriginForANewClient() {
+        Client client = onboardingService.onboard(
+                920007L, new TelegramProfile("Ana", null, null), true, "campana_2026");
+
+        assertThat(client.getOrigin()).isEqualTo("campana_2026");
+    }
+
+    @Test
+    void fillsOriginWhenTheClientHadNone() {
+        clientService.createClient(920008L, "Existente");
+
+        Client client = onboardingService.onboard(
+                920008L, new TelegramProfile("Ana", null, null), true, "origen-1");
+
+        assertThat(client.getOrigin()).isEqualTo("origen-1");
+    }
+
+    @Test
+    void keepsTheFirstOrigin() {
+        clientService.createClient(920009L, "Existente", "original");
+
+        Client client = onboardingService.onboard(
+                920009L, new TelegramProfile("Ana", null, null), true, "nuevo");
+
+        assertThat(client.getOrigin()).isEqualTo("original");
+    }
+
+    @Test
     void truncatesNameToColumnLimit() {
         String longName = "a".repeat(250);
 

@@ -48,6 +48,12 @@ export class PanelApiService {
       .pipe(catchError((error) => this.fail(error)));
   }
 
+  notifyTyping(clientId: string): Observable<void> {
+    return this.http
+      .post<void>(`${this.baseUrl}/api/v1/clients/${clientId}/typing`, null)
+      .pipe(catchError((error) => this.fail(error)));
+  }
+
   markAsRead(messageId: string): Observable<MessageResponse> {
     return this.http
       .patch<MessageResponse>(

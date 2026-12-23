@@ -134,6 +134,7 @@ class ConversationEventListenerTest {
         return new MessageEventData(
                 message,
                 new ClientSummary(UUID.randomUUID(), "Ana", 42L, 3,
-                        OffsetDateTime.now(), ConversationChannel.BOT, true));
+                        OffsetDateTime.now(), ConversationChannel.BOT, true,
+                        null, null));
     }
 }

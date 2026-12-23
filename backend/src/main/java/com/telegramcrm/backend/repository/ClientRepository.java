@@ -40,11 +40,14 @@ public interface ClientRepository extends JpaRepository<Client, UUID> {
                 case when c.channel = :botChannel then true
                      when bc.enabled = true and bc.canReply = true
                           and max(case when m.sender = :sender then m.createdAt end) > :windowStart
-                     then true else false end)
+                     then true else false end,
+                c.origin,
+                c.contactPhone)
             from Client c
             left join Message m on m.client = c
             left join c.businessConnection bc
-            group by c.id, c.name, c.telegramChatId, c.channel, bc.enabled, bc.canReply
+            group by c.id, c.name, c.telegramChatId, c.channel, bc.enabled, bc.canReply,
+                     c.origin, c.contactPhone
             order by max(m.createdAt) desc nulls last, c.id asc
             """)
     List<ClientSummary> findClientSummaries(
@@ -67,12 +70,15 @@ public interface ClientRepository extends JpaRepository<Client, UUID> {
                 case when c.channel = :botChannel then true
                      when bc.enabled = true and bc.canReply = true
                           and max(case when m.sender = :sender then m.createdAt end) > :windowStart
-                     then true else false end)
+                     then true else false end,
+                c.origin,
+                c.contactPhone)
             from Client c
             left join Message m on m.client = c
             left join c.businessConnection bc
             where c.id = :clientId
-            group by c.id, c.name, c.telegramChatId, c.channel, bc.enabled, bc.canReply
+            group by c.id, c.name, c.telegramChatId, c.channel, bc.enabled, bc.canReply,
+                     c.origin, c.contactPhone
             """)
     Optional<ClientSummary> findClientSummaryById(
             @Param("clientId") UUID clientId,

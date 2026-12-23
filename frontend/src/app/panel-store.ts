@@ -103,6 +103,10 @@ export class PanelStore {
     );
   }
 
+  notifyTyping(clientId: string): void {
+    this.api.notifyTyping(clientId).subscribe({ error: () => undefined });
+  }
+
   retryMessage(message: PanelMessage): void {
     if (message.sender !== 'advisor' || message.deliveryStatus !== 'FAILED') {
       return;

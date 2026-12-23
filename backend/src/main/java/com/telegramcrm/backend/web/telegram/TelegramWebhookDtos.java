@@ -12,7 +12,15 @@ public final class TelegramWebhookDtos {
             TelegramMessageRequest message,
             @JsonProperty("business_connection") TelegramBusinessConnectionRequest businessConnection,
             @JsonProperty("business_message") TelegramBusinessMessageRequest businessMessage,
+            @JsonProperty("callback_query") TelegramCallbackQueryRequest callbackQuery,
             @JsonProperty("deleted_business_messages") TelegramDeletedBusinessMessagesRequest deletedBusinessMessages) {
+    }
+
+    public record TelegramCallbackQueryRequest(
+            String id,
+            TelegramUserRequest from,
+            TelegramMessageRequest message,
+            String data) {
     }
 
     public record TelegramDeletedBusinessMessagesRequest(
@@ -26,7 +34,8 @@ public final class TelegramWebhookDtos {
             @JsonProperty("business_connection_id") String businessConnectionId,
             TelegramChatRequest chat,
             @JsonProperty("from") TelegramUserRequest from,
-            String text) {
+            String text,
+            TelegramContactRequest contact) {
     }
 
     public record TelegramBusinessConnectionRequest(
@@ -39,9 +48,17 @@ public final class TelegramWebhookDtos {
 
     public record TelegramMessageRequest(
             @JsonProperty("message_id") Long messageId,
+            @JsonProperty("business_connection_id") String businessConnectionId,
             TelegramChatRequest chat,
             @JsonProperty("from") TelegramUserRequest from,
-            String text) {
+            String text,
+            TelegramContactRequest contact) {
+    }
+
+    public record TelegramContactRequest(
+            @JsonProperty("phone_number") String phoneNumber,
+            @JsonProperty("user_id") Long userId,
+            @JsonProperty("first_name") String firstName) {
     }
 
     public record TelegramChatRequest(Long id, String type) {

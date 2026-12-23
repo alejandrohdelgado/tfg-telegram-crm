@@ -2,19 +2,25 @@ package com.telegramcrm.backend.web.telegram;
 
 import com.telegramcrm.backend.config.TelegramProperties;
 import com.telegramcrm.backend.exception.WebhookUnauthorizedException;
+import com.telegramcrm.backend.service.CallbackService;
+import com.telegramcrm.backend.service.ContactService;
 import com.telegramcrm.backend.service.TelegramMessageService;
 import com.telegramcrm.backend.service.TelegramUpdateService;
 import com.telegramcrm.backend.service.business.BusinessConnectionService;
 import com.telegramcrm.backend.service.business.BusinessDeletionService;
 import com.telegramcrm.backend.service.business.BusinessMessageService;
 import com.telegramcrm.backend.telegram.TelegramBusinessContact;
+import com.telegramcrm.backend.telegram.TelegramCallback;
+import com.telegramcrm.backend.telegram.TelegramContact;
 import com.telegramcrm.backend.telegram.TelegramDeletedMessages;
 import com.telegramcrm.backend.telegram.TelegramIncomingMessage;
 import com.telegramcrm.backend.telegram.TelegramProfile;
 import com.telegramcrm.backend.web.telegram.TelegramWebhookDtos.TelegramBusinessConnectionRequest;
 import com.telegramcrm.backend.web.telegram.TelegramWebhookDtos.TelegramBusinessMessageRequest;
+import com.telegramcrm.backend.web.telegram.TelegramWebhookDtos.TelegramCallbackQueryRequest;
 import com.telegramcrm.backend.web.telegram.TelegramWebhookDtos.TelegramDeletedBusinessMessagesRequest;
 import com.telegramcrm.backend.web.telegram.TelegramWebhookDtos.TelegramMessageRequest;
+import com.telegramcrm.backend.web.telegram.TelegramWebhookDtos.TelegramUserRequest;
 import com.telegramcrm.backend.web.telegram.TelegramWebhookDtos.TelegramUpdateRequest;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -37,6 +43,8 @@ public class TelegramWebhookController {
     private final BusinessConnectionService businessConnectionService;
     private final BusinessMessageService businessMessageService;
     private final BusinessDeletionService businessDeletionService;
+    private final CallbackService callbackService;
+    private final ContactService contactService;
     private final TelegramProperties properties;
 
     public TelegramWebhookController(
@@ -45,12 +53,16 @@ public class TelegramWebhookController {
             BusinessConnectionService businessConnectionService,
             BusinessMessageService businessMessageService,
             BusinessDeletionService businessDeletionService,
+            CallbackService callbackService,
+            ContactService contactService,
             TelegramProperties properties) {
         this.updateService = updateService;
         this.messageService = messageService;
         this.businessConnectionService = businessConnectionService;
         this.businessMessageService = businessMessageService;
         this.businessDeletionService = businessDeletionService;
+        this.callbackService = callbackService;
+        this.contactService = contactService;
         this.properties = properties;
     }
 
@@ -79,6 +91,10 @@ public class TelegramWebhookController {
                     request.updateId(), request.deletedBusinessMessages());
             return ResponseEntity.ok().build();
         }
+        if (request.callbackQuery() != null) {
+            handleCallbackQuery(request.updateId(), request.callbackQuery());
+            return ResponseEntity.ok().build();
+        }
         TelegramMessageRequest message = request.message();
         if (message == null || message.chat() == null
                 || message.chat().id() == null
@@ -86,13 +102,21 @@ public class TelegramWebhookController {
             updateService.markProcessed(request.updateId(), "IGNORED");
             return ResponseEntity.ok().build();
         }
+        if (message.contact() != null) {
+            contactService.handle(request.updateId(), new TelegramContact(
+                    message.chat().id(),
+                    message.from() != null && message.from().id() != null
+                            ? message.from().id() : 0L,
+                    message.businessConnectionId(),
+                    message.contact().userId(),
+                    message.contact().phoneNumber(),
+                    profileOf(message.from())));
+            return ResponseEntity.ok().build();
+        }
         messageService.handle(request.updateId(), new TelegramIncomingMessage(
                 message.chat().id(),
                 message.text(),
-                new TelegramProfile(
-                        message.from() != null ? message.from().firstName() : null,
-                        message.from() != null ? message.from().lastName() : null,
-                        message.from() != null ? message.from().username() : null)));
+                profileOf(message.from())));
         return ResponseEntity.ok().build();
     }
 
@@ -126,6 +150,17 @@ public class TelegramWebhookController {
             updateService.markProcessed(updateId, "IGNORED");
             return;
         }
+        if (message.contact() != null) {
+            contactService.handle(updateId, new TelegramContact(
+                    message.chat().id(),
+                    message.from() != null && message.from().id() != null
+                            ? message.from().id() : 0L,
+                    message.businessConnectionId(),
+                    message.contact().userId(),
+                    message.contact().phoneNumber(),
+                    profileOf(message.from())));
+            return;
+        }
         businessMessageService.handle(updateId, new TelegramBusinessContact(
                 message.businessConnectionId(),
                 message.chat().id(),
@@ -154,6 +189,37 @@ public class TelegramWebhookController {
                 deleted.chat().id(),
                 deleted.messageIds()));
         updateService.markProcessed(updateId, "DELETED");
+    }
+
+    private void handleCallbackQuery(
+            long updateId,
+            TelegramCallbackQueryRequest query) {
+        if (query.id() == null
+                || query.data() == null
+                || query.message() == null
+                || query.message().chat() == null
+                || query.message().chat().id() == null) {
+            throw new IllegalArgumentException("El callback no es válido");
+        }
+        callbackService.handle(updateId, new TelegramCallback(
+                query.id(),
+                query.message().chat().id(),
+                query.from() != null && query.from().id() != null
+                        ? query.from().id()
+                        : 0L,
+                query.message().businessConnectionId(),
+                query.data(),
+                new TelegramProfile(
+                        query.from() != null ? query.from().firstName() : null,
+                        query.from() != null ? query.from().lastName() : null,
+                        query.from() != null ? query.from().username() : null)));
+    }
+
+    private static TelegramProfile profileOf(TelegramUserRequest from) {
+        return new TelegramProfile(
+                from != null ? from.firstName() : null,
+                from != null ? from.lastName() : null,
+                from != null ? from.username() : null);
     }
 
     private void requireValidSecret(String provided) {

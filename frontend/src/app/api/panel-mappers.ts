@@ -14,6 +14,8 @@ export function toPanelClient(response: ClientSummaryResponse): PanelClient {
     lastMessageAt: response.lastMessageAt,
     channel: response.channel,
     canReply: response.canReply,
+    origin: response.origin,
+    contactPhone: response.contactPhone,
   };
 }
 

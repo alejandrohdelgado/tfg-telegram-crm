@@ -30,10 +30,14 @@ CREATE TABLE IF NOT EXISTS clients (
     name VARCHAR(200) NOT NULL,
     channel VARCHAR(16) NOT NULL DEFAULT 'BOT',
     business_connection_id UUID,
+    origin VARCHAR(64),
+    contact_phone VARCHAR(32),
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT ck_clients_channel CHECK (channel IN ('BOT', 'BUSINESS')),
+    CONSTRAINT ck_clients_origin
+        CHECK (origin IS NULL OR origin ~ '^[A-Za-z0-9_-]{1,64}$'),
     CONSTRAINT ck_clients_business_connection CHECK (
         (channel = 'BOT' AND business_connection_id IS NULL)
         OR (channel = 'BUSINESS' AND business_connection_id IS NOT NULL)

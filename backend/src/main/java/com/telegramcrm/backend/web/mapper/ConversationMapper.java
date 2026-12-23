@@ -38,6 +38,8 @@ public final class ConversationMapper {
                 summary.unreadCount(),
                 summary.lastMessageAt(),
                 summary.channel(),
-                summary.canReply());
+                summary.canReply(),
+                summary.origin(),
+                summary.contactPhone());
     }
 }

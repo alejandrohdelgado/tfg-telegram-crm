@@ -20,6 +20,8 @@ function client(
     lastMessageAt,
     channel: 'BOT',
     canReply: true,
+    origin: null,
+    contactPhone: null,
   };
 }
 

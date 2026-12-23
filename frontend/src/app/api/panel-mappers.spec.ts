@@ -11,6 +11,8 @@ describe('toPanelClient', () => {
       lastMessageAt: null,
       channel: 'BOT',
       canReply: true,
+      origin: 'campana',
+      contactPhone: '+34600123456',
     });
 
     expect(client).toEqual({
@@ -20,6 +22,8 @@ describe('toPanelClient', () => {
       lastMessageAt: null,
       channel: 'BOT',
       canReply: true,
+      origin: 'campana',
+      contactPhone: '+34600123456',
     });
   });
 });

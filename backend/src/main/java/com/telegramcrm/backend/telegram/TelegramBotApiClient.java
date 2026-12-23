@@ -1,6 +1,7 @@
 package com.telegramcrm.backend.telegram;
 
 import com.telegramcrm.backend.config.TelegramProperties;
+import com.telegramcrm.backend.domain.MenuAction;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Component;
@@ -38,13 +39,35 @@ public class TelegramBotApiClient {
                 "reply_markup", welcomeKeyboard()));
     }
 
+    public TelegramApiResponse sendChatAction(long chatId, String action) {
+        return post("sendChatAction", Map.of(
+                "chat_id", chatId,
+                "action", action));
+    }
+
+    public TelegramApiResponse sendBusinessChatAction(
+            String businessConnectionId, long chatId, String action) {
+        return post("sendChatAction", Map.of(
+                "business_connection_id", businessConnectionId,
+                "chat_id", chatId,
+                "action", action));
+    }
+
+    public TelegramApiResponse answerCallbackQuery(
+            String callbackQueryId, String text) {
+        return post("answerCallbackQuery", Map.of(
+                "callback_query_id", callbackQueryId,
+                "text", text));
+    }
+
     private static Map<String, Object> welcomeKeyboard() {
-        return Map.of(
-                "keyboard", List.of(
-                        List.of("Tengo una consulta"),
-                        List.of("Quiero hablar con el asesor")),
-                "resize_keyboard", true,
-                "one_time_keyboard", false);
+        return Map.of("inline_keyboard", List.of(
+                List.of(menuButton(MenuAction.CONSULTA)),
+                List.of(menuButton(MenuAction.ASESOR))));
+    }
+
+    private static Map<String, String> menuButton(MenuAction action) {
+        return Map.of("text", action.label(), "callback_data", action.code());
     }
 
     public TelegramApiResponse readBusinessMessage(

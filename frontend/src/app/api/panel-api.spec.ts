@@ -80,6 +80,16 @@ describe('PanelApiService', () => {
     request.flush(MESSAGE);
   });
 
+  it('notifies typing with POST', () => {
+    service.notifyTyping('client-1').subscribe();
+
+    const request = http.expectOne(
+      'http://api.test/api/v1/clients/client-1/typing',
+    );
+    expect(request.request.method).toBe('POST');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
   it('marks a message as read with PATCH', () => {
     service.markAsRead('message-1').subscribe();
 

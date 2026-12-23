@@ -15,5 +15,7 @@ public record ClientSummary(
         long unreadCount,
         OffsetDateTime lastMessageAt,
         ConversationChannel channel,
-        boolean canReply) {
+        boolean canReply,
+        String origin,
+        String contactPhone) {
 }

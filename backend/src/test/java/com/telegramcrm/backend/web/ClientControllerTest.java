@@ -39,9 +39,9 @@ class ClientControllerTest {
         when(clientService.listSummaries()).thenReturn(List.of(
                 new ClientSummary(FIRST_ID, "Asesoría Canarias", 123456789L, 3,
                         OffsetDateTime.of(2026, 12, 1, 10, 15, 0, 0, ZoneOffset.UTC),
-                        ConversationChannel.BOT, true),
+                        ConversationChannel.BOT, true, null, null),
                 new ClientSummary(SECOND_ID, "Sin mensajes", 987654321L, 0, null,
-                        ConversationChannel.BOT, true)));
+                        ConversationChannel.BOT, true, null, null)));
 
         mockMvc.perform(get("/api/v1/clients"))
                 .andExpect(status().isOk())

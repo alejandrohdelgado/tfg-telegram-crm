@@ -25,6 +25,7 @@ export class App implements OnInit, OnDestroy {
   protected readonly showConversation = signal(false);
   protected readonly messageList =
     viewChild<ElementRef<HTMLUListElement>>('messageList');
+  private readonly lastTypingAt = new Map<string, number>();
 
   protected readonly unreadTotal = computed(() =>
     this.store.clients().reduce((total, client) => total + client.unreadCount, 0),
@@ -55,6 +56,13 @@ export class App implements OnInit, OnDestroy {
 
   protected updateDraft(event: Event): void {
     this.draft.set((event.target as HTMLTextAreaElement).value);
+    const clientId = this.store.selectedClientId();
+    if (!clientId) return;
+    const now = Date.now();
+    const previous = this.lastTypingAt.get(clientId);
+    if (previous !== undefined && now - previous < 4000) return;
+    this.lastTypingAt.set(clientId, now);
+    this.store.notifyTyping(clientId);
   }
 
   protected canSend(): boolean {

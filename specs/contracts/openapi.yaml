@@ -13,7 +13,7 @@ info:
     - SSE en `GET /api/v1/events`: eventos `snapshot`, `message.created`, `message.read`,
       `message.delivery_changed`, `business.connection_changed` y `message.deleted`.
       Los eventos son efímeros; no hay replay ni `Last-Event-ID`.
-  version: 1.5.0
+  version: 1.6.0
 servers:
   - url: http://localhost:8080
     description: Backend local de desarrollo.
@@ -31,6 +31,8 @@ tags:
     description: Recepción de actualizaciones del bot dedicado.
   - name: Business
     description: Conexiones con cuentas Business del asesor.
+  - name: Media
+    description: Documentos, fotos y voz.
 paths:
   /api/v1/health:
     get:
@@ -125,6 +127,70 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /api/v1/clients/{clientId}/media:
+    post:
+      tags: [Media]
+      summary: Enviar un medio al cliente
+      operationId: sendMedia
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                caption:
+                  type: string
+                  maxLength: 4096
+      responses:
+        '201':
+          description: Mensaje con medio creado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/media/{mediaId}:
+    get:
+      tags: [Media]
+      summary: Descargar o visualizar un medio
+      operationId: downloadMedia
+      parameters:
+        - $ref: '#/components/parameters/MediaId'
+      responses:
+        '200':
+          description: Contenido del medio.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Content-Length:
+              schema:
+                type: integer
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/business/connections:
     get:
       tags: [Business]
@@ -331,6 +397,13 @@ components:
       schema:
         type: string
         format: uuid
+    MediaId:
+      name: mediaId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
   responses:
     BadRequest:
       description: Solicitud inválida.
@@ -346,6 +419,18 @@ components:
             $ref: '#/components/schemas/ProblemDetail'
     Unauthorized:
       description: Secreto del webhook ausente o inválido.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    PayloadTooLarge:
+      description: El archivo supera el límite permitido.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    UnsupportedMediaType:
+      description: El tipo de archivo no está permitido.
       content:
         application/problem+json:
           schema:
@@ -466,6 +551,29 @@ components:
         deletedAt:
           type: [string, 'null']
           format: date-time
+        media:
+          oneOf:
+            - $ref: '#/components/schemas/MediaResponse'
+            - type: 'null'
+    MediaResponse:
+      type: object
+      required: [id, kind, fileName, mimeType, sizeBytes, url]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [PHOTO, DOCUMENT, AUDIO]
+        fileName:
+          type: string
+        mimeType:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+        url:
+          type: string
     CreateMessageRequest:
       type: object
       required: [content]

@@ -14,6 +14,15 @@ export interface ClientSummaryResponse {
   contactPhone: string | null;
 }
 
+export interface MediaResponse {
+  id: string;
+  kind: 'PHOTO' | 'DOCUMENT' | 'AUDIO';
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  url: string;
+}
+
 export interface MessageResponse {
   id: string;
   clientId: string;
@@ -27,6 +36,7 @@ export interface MessageResponse {
   deliveredAt: string | null;
   readAt: string | null;
   deletedAt: string | null;
+  media: MediaResponse | null;
 }
 
 export interface BusinessConnectionResponse {

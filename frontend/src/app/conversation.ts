@@ -15,6 +15,15 @@ export interface PanelClient {
   contactPhone: string | null;
 }
 
+export interface PanelMedia {
+  id: string;
+  kind: 'PHOTO' | 'DOCUMENT' | 'AUDIO';
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  url: string;
+}
+
 export interface PanelMessage {
   id: string;
   clientId: string;
@@ -24,4 +33,5 @@ export interface PanelMessage {
   readByAdvisor: boolean;
   createdAt: string;
   deletedAt: string | null;
+  media: PanelMedia | null;
 }

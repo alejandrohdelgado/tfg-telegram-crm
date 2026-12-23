@@ -1,6 +1,8 @@
 package com.telegramcrm.backend.telegram;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
@@ -8,9 +10,16 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import com.sun.net.httpserver.HttpServer;
 import com.telegramcrm.backend.config.TelegramProperties;
+import com.telegramcrm.backend.domain.MediaKind;
+import java.io.InputStream;
+import java.net.InetSocketAddress;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
@@ -231,6 +240,68 @@ class TelegramBotApiClientTest {
         assertTrue(connection.enabled());
         assertTrue(connection.canReply());
         server.verify();
+    }
+
+    @Test
+    void sendsDocumentMedia() throws Exception {
+        Path file = Files.createTempFile("media", ".pdf");
+        Files.writeString(file, "pdf");
+        server.expect(requestTo(
+                        "https://api.telegram.org/bot123:test/sendDocument"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.MULTIPART_FORM_DATA))
+                .andExpect(content().string(containsString("factura.pdf")))
+                .andRespond(withSuccess("{\"ok\":true}", MediaType.APPLICATION_JSON));
+
+        assertTrue(client.sendMedia(
+                MediaKind.DOCUMENT, 42, null, file, "factura.pdf", "Hola").ok());
+        server.verify();
+    }
+
+    @Test
+    void fetchesFileMetadata() {
+        server.expect(requestTo("https://api.telegram.org/bot123:test/getFile"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().json("""
+                        {"file_id":"file-1"}
+                        """))
+                .andRespond(withSuccess("""
+                        {"ok":true,"result":{"file_id":"file-1","file_unique_id":"u-1",
+                         "file_size":12,"file_path":"media/file.pdf"}}
+                        """, MediaType.APPLICATION_JSON));
+
+        TelegramFile file = client.getFile("file-1");
+
+        assertEquals("media/file.pdf", file.filePath());
+        assertEquals(12L, file.fileSize());
+        server.verify();
+    }
+
+    @Test
+    void downloadsAFileStream() throws Exception {
+        HttpServer fileServer = HttpServer.create(new InetSocketAddress(0), 0);
+        byte[] content = "contenido".getBytes(StandardCharsets.UTF_8);
+        fileServer.createContext("/file/bot123:test/media/file.pdf", exchange -> {
+            exchange.sendResponseHeaders(200, content.length);
+            exchange.getResponseBody().write(content);
+            exchange.close();
+        });
+        fileServer.start();
+        try {
+            TelegramProperties properties = new TelegramProperties(
+                    "123:test", "", "http://localhost:" + fileServer.getAddress().getPort(),
+                    "", "", "", 5, 1000, 60000, 1000, 1000);
+            TelegramBotApiClient downloadClient =
+                    new TelegramBotApiClient(properties, RestClient.builder());
+
+            try (InputStream stream =
+                    downloadClient.downloadFile("media/file.pdf").getInputStream()) {
+                assertArrayEquals(content, stream.readAllBytes());
+            }
+        } finally {
+            fileServer.stop(0);
+        }
     }
 
     @Test

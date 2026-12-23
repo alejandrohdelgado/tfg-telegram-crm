@@ -22,6 +22,10 @@ export class App implements OnInit, OnDestroy {
   protected readonly store = inject(PanelStore);
   protected readonly draft = signal('');
   protected readonly sending = signal(false);
+  protected readonly selectedFile = signal<File | null>(null);
+  protected readonly selectedFileName = signal('');
+  protected readonly fileInput =
+    viewChild<ElementRef<HTMLInputElement>>('fileInput');
   protected readonly showConversation = signal(false);
   protected readonly messageList =
     viewChild<ElementRef<HTMLUListElement>>('messageList');
@@ -66,6 +70,9 @@ export class App implements OnInit, OnDestroy {
   }
 
   protected canSend(): boolean {
+    if (this.selectedFile()) {
+      return !this.sending() && this.store.selectedClient()?.canReply !== false;
+    }
     const text = this.draft().trim();
     return (
       text.length > 0 &&
@@ -75,14 +82,46 @@ export class App implements OnInit, OnDestroy {
     );
   }
 
+  protected onFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    this.selectedFile.set(file);
+    this.selectedFileName.set(file?.name ?? '');
+  }
+
+  protected clearFile(): void {
+    this.selectedFile.set(null);
+    this.selectedFileName.set('');
+    const input = this.fileInput()?.nativeElement;
+    if (input) input.value = '';
+  }
+
   protected send(event: Event): void {
     event.preventDefault();
+    if (this.sending()) return;
+    const file = this.selectedFile();
+    if (file) {
+      this.sendFile(file);
+      return;
+    }
     const text = this.draft().trim();
-    if (!text || text.length > 4096 || this.sending()) return;
+    if (!text || text.length > 4096) return;
     this.sending.set(true);
     this.store.sendMessage(text).subscribe((sent) => {
       this.sending.set(false);
       if (sent) {
+        this.draft.set('');
+        this.scrollToBottom();
+      }
+    });
+  }
+
+  private sendFile(file: File): void {
+    this.sending.set(true);
+    this.store.sendMedia(file, this.draft()).subscribe((sent) => {
+      this.sending.set(false);
+      if (sent) {
+        this.clearFile();
         this.draft.set('');
         this.scrollToBottom();
       }

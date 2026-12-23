@@ -115,6 +115,21 @@
                   @if (message.deletedAt) {
                     <span class="deleted-note">Mensaje borrado en Telegram</span>
                   }
+                  @if (message.media; as media) {
+                    @switch (media.kind) {
+                      @case ('PHOTO') {
+                        <img class="media-image" [src]="media.url" [alt]="media.fileName" />
+                      }
+                      @case ('AUDIO') {
+                        <audio class="media-audio" [src]="media.url" controls></audio>
+                      }
+                      @default {
+                        <a class="media-document" [href]="media.url" [download]="media.fileName">
+                          📄 {{ media.fileName }}
+                        </a>
+                      }
+                    }
+                  }
                   <p>{{ message.text }}</p>
                   <footer>
                     <time>{{ message.createdAt | date: 'shortTime' }}</time>
@@ -142,6 +157,16 @@
 
         <form class="composer" (submit)="send($event)">
           <label for="message-draft">Mensaje</label>
+          <div class="file-picker">
+            <input #fileInput type="file" aria-label="Adjuntar archivo"
+              (change)="onFileSelected($event)" />
+            @if (selectedFileName()) {
+              <span class="file-chip">
+                {{ selectedFileName() }}
+                <button type="button" class="link-button" (click)="clearFile()">Quitar</button>
+              </span>
+            }
+          </div>
           <textarea
             id="message-draft"
             maxlength="4096"

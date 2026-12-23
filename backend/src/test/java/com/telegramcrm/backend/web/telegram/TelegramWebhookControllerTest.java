@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.telegramcrm.backend.config.TelegramProperties;
 import com.telegramcrm.backend.service.CallbackService;
 import com.telegramcrm.backend.service.ContactService;
+import com.telegramcrm.backend.service.media.MediaIngestionService;
 import com.telegramcrm.backend.service.TelegramMessageService;
 import com.telegramcrm.backend.service.TelegramUpdateService;
 import com.telegramcrm.backend.service.business.BusinessConnectionService;
@@ -21,7 +22,9 @@ import com.telegramcrm.backend.service.business.BusinessMessageService;
 import com.telegramcrm.backend.telegram.TelegramBusinessContact;
 import com.telegramcrm.backend.telegram.TelegramCallback;
 import com.telegramcrm.backend.telegram.TelegramContact;
+import com.telegramcrm.backend.domain.MediaKind;
 import com.telegramcrm.backend.telegram.TelegramDeletedMessages;
+import com.telegramcrm.backend.telegram.TelegramMedia;
 import com.telegramcrm.backend.telegram.TelegramIncomingMessage;
 import com.telegramcrm.backend.telegram.TelegramProfile;
 import org.junit.jupiter.api.Test;
@@ -63,6 +66,9 @@ class TelegramWebhookControllerTest {
 
     @MockitoBean
     private ContactService contactService;
+
+    @MockitoBean
+    private MediaIngestionService mediaIngestionService;
 
     @Test
     void rejectsMissingSecret() throws Exception {
@@ -227,6 +233,30 @@ class TelegramWebhookControllerTest {
         verify(contactService).handle(24L, new TelegramContact(
                 7001L, 7002L, null, 7002L, "+34600123456",
                 new TelegramProfile("Ana", null, null)));
+    }
+
+    @Test
+    void routesDocumentUpdate() throws Exception {
+        when(updateService.claim(25L)).thenReturn(true);
+
+        mockMvc.perform(post("/api/v1/telegram/webhook")
+                        .header(SECRET_HEADER, "test-secret")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"update_id":25,"message":
+                                 {"chat":{"id":7001,"type":"private"},
+                                  "from":{"id":7002,"first_name":"Ana"},
+                                  "document":{"file_id":"f1","file_unique_id":"u1",
+                                   "file_name":"a.pdf","mime_type":"application/pdf",
+                                   "file_size":10}}}
+                                """))
+                .andExpect(status().isOk());
+
+        verify(mediaIngestionService).handle(
+                25L, 7001L, null, 7002L,
+                new TelegramProfile("Ana", null, null),
+                new TelegramMedia("f1", "u1", 10L, "a.pdf",
+                        "application/pdf", MediaKind.DOCUMENT, null));
     }
 
     @Test

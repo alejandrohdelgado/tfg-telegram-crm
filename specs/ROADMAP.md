@@ -62,7 +62,7 @@ graph LR
 |---|---|---|---|---|---|
 | 009 | Business Bots | Conexiones, permisos, mensajes business, responder en nombre del asesor, recibos, ventana 24 h, borrados | 006 | L | ✅ Implementada |
 | 010 | UX conversacional | Inline keyboards, callbacks, deep links, typing, contacto, menú | 006/007 | M | ✅ Implementada |
-| 011 | Medios | Documentos, fotos y voz; almacenamiento y visor | 004/006/007 | L | ⏳ |
+| 011 | Medios | Documentos, fotos y voz; almacenamiento y visor | 004/006/007 | L | ✅ Implementada |
 | 012 | Estructurados | Checklists (requiere 009), encuestas/quizzes, rich messages | 009/011 | M–L | ⏳ |
 | 013 | Trazabilidad y expedientes | Ediciones, borrados, reacciones, versiones y casos internos | 004/009 | M | ⏳ |
 | 014 | Mini App (opcional) | "Mi expediente" de solo lectura; fuera del MVP | 007/013 | L | ⏳ |

@@ -1,10 +1,17 @@
 package com.telegramcrm.backend.telegram;
 
 import com.telegramcrm.backend.config.TelegramProperties;
+import com.telegramcrm.backend.domain.MediaKind;
 import com.telegramcrm.backend.domain.MenuAction;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 
 @Component
@@ -39,6 +46,29 @@ public class TelegramBotApiClient {
                 "reply_markup", welcomeKeyboard()));
     }
 
+    public TelegramFile getFile(String fileId) {
+        TelegramFileResponse response = restClient.post()
+                .uri("/bot" + properties.botToken() + "/getFile")
+                .body(Map.of("file_id", fileId))
+                .retrieve()
+                .body(TelegramFileResponse.class);
+        if (response == null || !response.ok() || response.result() == null) {
+            throw new IllegalStateException("No se pudo obtener el archivo de Telegram");
+        }
+        return response.result();
+    }
+
+    public Resource downloadFile(String filePath) {
+        Resource resource = restClient.get()
+                .uri("/file/bot" + properties.botToken() + "/" + filePath)
+                .retrieve()
+                .body(Resource.class);
+        if (resource == null) {
+            throw new IllegalStateException("No se pudo descargar el archivo de Telegram");
+        }
+        return resource;
+    }
+
     public TelegramApiResponse sendChatAction(long chatId, String action) {
         return post("sendChatAction", Map.of(
                 "chat_id", chatId,
@@ -51,6 +81,45 @@ public class TelegramBotApiClient {
                 "business_connection_id", businessConnectionId,
                 "chat_id", chatId,
                 "action", action));
+    }
+
+    public TelegramApiResponse sendMedia(
+            MediaKind kind,
+            long chatId,
+            String businessConnectionId,
+            Path file,
+            String fileName,
+            String caption) {
+        String method = switch (kind) {
+            case PHOTO -> "sendPhoto";
+            case AUDIO -> "sendVoice";
+            case DOCUMENT -> "sendDocument";
+        };
+        String field = switch (kind) {
+            case PHOTO -> "photo";
+            case AUDIO -> "voice";
+            case DOCUMENT -> "document";
+        };
+        MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+        body.add("chat_id", chatId);
+        if (businessConnectionId != null) {
+            body.add("business_connection_id", businessConnectionId);
+        }
+        if (caption != null && !caption.isBlank()) {
+            body.add("caption", caption);
+        }
+        body.add(field, new FileSystemResource(file) {
+            @Override
+            public String getFilename() {
+                return fileName;
+            }
+        });
+        return restClient.post()
+                .uri("/bot" + properties.botToken() + "/" + method)
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(body)
+                .retrieve()
+                .body(TelegramApiResponse.class);
     }
 
     public TelegramApiResponse answerCallbackQuery(

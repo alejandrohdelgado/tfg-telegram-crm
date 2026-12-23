@@ -4,6 +4,7 @@ import com.telegramcrm.backend.config.TelegramProperties;
 import com.telegramcrm.backend.exception.WebhookUnauthorizedException;
 import com.telegramcrm.backend.service.CallbackService;
 import com.telegramcrm.backend.service.ContactService;
+import com.telegramcrm.backend.service.media.MediaIngestionService;
 import com.telegramcrm.backend.service.TelegramMessageService;
 import com.telegramcrm.backend.service.TelegramUpdateService;
 import com.telegramcrm.backend.service.business.BusinessConnectionService;
@@ -13,9 +14,14 @@ import com.telegramcrm.backend.telegram.TelegramBusinessContact;
 import com.telegramcrm.backend.telegram.TelegramCallback;
 import com.telegramcrm.backend.telegram.TelegramContact;
 import com.telegramcrm.backend.telegram.TelegramDeletedMessages;
+import com.telegramcrm.backend.telegram.TelegramMedia;
 import com.telegramcrm.backend.telegram.TelegramIncomingMessage;
 import com.telegramcrm.backend.telegram.TelegramProfile;
+import com.telegramcrm.backend.domain.MediaKind;
 import com.telegramcrm.backend.web.telegram.TelegramWebhookDtos.TelegramBusinessConnectionRequest;
+import com.telegramcrm.backend.web.telegram.TelegramWebhookDtos.TelegramDocumentRequest;
+import com.telegramcrm.backend.web.telegram.TelegramWebhookDtos.TelegramPhotoSizeRequest;
+import com.telegramcrm.backend.web.telegram.TelegramWebhookDtos.TelegramVoiceRequest;
 import com.telegramcrm.backend.web.telegram.TelegramWebhookDtos.TelegramBusinessMessageRequest;
 import com.telegramcrm.backend.web.telegram.TelegramWebhookDtos.TelegramCallbackQueryRequest;
 import com.telegramcrm.backend.web.telegram.TelegramWebhookDtos.TelegramDeletedBusinessMessagesRequest;
@@ -24,6 +30,7 @@ import com.telegramcrm.backend.web.telegram.TelegramWebhookDtos.TelegramUserRequ
 import com.telegramcrm.backend.web.telegram.TelegramWebhookDtos.TelegramUpdateRequest;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.Comparator;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -45,6 +52,7 @@ public class TelegramWebhookController {
     private final BusinessDeletionService businessDeletionService;
     private final CallbackService callbackService;
     private final ContactService contactService;
+    private final MediaIngestionService mediaIngestionService;
     private final TelegramProperties properties;
 
     public TelegramWebhookController(
@@ -55,6 +63,7 @@ public class TelegramWebhookController {
             BusinessDeletionService businessDeletionService,
             CallbackService callbackService,
             ContactService contactService,
+            MediaIngestionService mediaIngestionService,
             TelegramProperties properties) {
         this.updateService = updateService;
         this.messageService = messageService;
@@ -63,6 +72,7 @@ public class TelegramWebhookController {
         this.businessDeletionService = businessDeletionService;
         this.callbackService = callbackService;
         this.contactService = contactService;
+        this.mediaIngestionService = mediaIngestionService;
         this.properties = properties;
     }
 
@@ -113,6 +123,18 @@ public class TelegramWebhookController {
                     profileOf(message.from())));
             return ResponseEntity.ok().build();
         }
+        TelegramMedia media = mediaOf(
+                message.document(), message.photo(), message.voice(), message.caption());
+        if (media != null) {
+            mediaIngestionService.handle(
+                    request.updateId(),
+                    message.chat().id(),
+                    message.businessConnectionId(),
+                    fromId(message.from()),
+                    profileOf(message.from()),
+                    media);
+            return ResponseEntity.ok().build();
+        }
         messageService.handle(request.updateId(), new TelegramIncomingMessage(
                 message.chat().id(),
                 message.text(),
@@ -159,6 +181,18 @@ public class TelegramWebhookController {
                     message.contact().userId(),
                     message.contact().phoneNumber(),
                     profileOf(message.from())));
+            return;
+        }
+        TelegramMedia media = mediaOf(
+                message.document(), message.photo(), message.voice(), message.caption());
+        if (media != null) {
+            mediaIngestionService.handle(
+                    updateId,
+                    message.chat().id(),
+                    message.businessConnectionId(),
+                    fromId(message.from()),
+                    profileOf(message.from()),
+                    media);
             return;
         }
         businessMessageService.handle(updateId, new TelegramBusinessContact(
@@ -213,6 +247,40 @@ public class TelegramWebhookController {
                         query.from() != null ? query.from().firstName() : null,
                         query.from() != null ? query.from().lastName() : null,
                         query.from() != null ? query.from().username() : null)));
+    }
+
+    private static long fromId(TelegramUserRequest from) {
+        return from != null && from.id() != null ? from.id() : 0L;
+    }
+
+    private static TelegramMedia mediaOf(
+            TelegramDocumentRequest document,
+            java.util.List<TelegramPhotoSizeRequest> photo,
+            TelegramVoiceRequest voice,
+            String caption) {
+        if (document != null) {
+            return new TelegramMedia(
+                    document.fileId(), document.fileUniqueId(), document.fileSize(),
+                    document.fileName(), document.mimeType(), MediaKind.DOCUMENT, caption);
+        }
+        if (photo != null && !photo.isEmpty()) {
+            TelegramPhotoSizeRequest largest = photo.stream()
+                    .max(Comparator.comparingLong(candidate ->
+                            (long) (candidate.width() == null ? 0 : candidate.width())
+                                    * (candidate.height() == null ? 0 : candidate.height())))
+                    .orElseThrow();
+            return new TelegramMedia(
+                    largest.fileId(), largest.fileUniqueId(), largest.fileSize(),
+                    "foto.jpg", "image/jpeg", MediaKind.PHOTO, caption);
+        }
+        if (voice != null) {
+            return new TelegramMedia(
+                    voice.fileId(), voice.fileUniqueId(), voice.fileSize(),
+                    "voz.ogg",
+                    voice.mimeType() != null ? voice.mimeType() : "audio/ogg",
+                    MediaKind.AUDIO, caption);
+        }
+        return null;
     }
 
     private static TelegramProfile profileOf(TelegramUserRequest from) {

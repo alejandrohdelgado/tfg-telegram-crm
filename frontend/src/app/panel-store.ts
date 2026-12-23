@@ -103,6 +103,25 @@ export class PanelStore {
     );
   }
 
+  sendMedia(file: File, caption: string): Observable<boolean> {
+    const clientId = this.selectedClientId();
+    if (!clientId) return of(false);
+    this.error.set(null);
+    return this.api.sendMedia(clientId, file, caption.trim()).pipe(
+      tap((response) => {
+        this.state.update((state) =>
+          applyMessage(state, toPanelMessage(response)),
+        );
+        this.refreshClients();
+      }),
+      map(() => true),
+      catchError((error: ApiError) => {
+        this.error.set(error.message);
+        return of(false);
+      }),
+    );
+  }
+
   notifyTyping(clientId: string): void {
     this.api.notifyTyping(clientId).subscribe({ error: () => undefined });
   }

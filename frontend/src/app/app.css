@@ -77,6 +77,41 @@
   font-size: 0.85rem;
 }
 
+.media-image {
+  display: block;
+  max-width: 100%;
+  border-radius: var(--radius-md);
+  margin-bottom: var(--space-2);
+}
+
+.media-audio {
+  display: block;
+  width: 100%;
+  margin-bottom: var(--space-2);
+}
+
+.media-document {
+  display: inline-block;
+  margin-bottom: var(--space-2);
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.file-picker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.file-chip {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+  font-size: 0.8rem;
+}
+
 .bubble.deleted {
   opacity: 0.65;
 }

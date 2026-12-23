@@ -80,6 +80,19 @@ describe('PanelApiService', () => {
     request.flush(MESSAGE);
   });
 
+  it('sends media as multipart POST', () => {
+    const file = new File(['x'], 'a.pdf', { type: 'application/pdf' });
+
+    service.sendMedia('client-1', file, 'Hola').subscribe();
+
+    const request = http.expectOne(
+      'http://api.test/api/v1/clients/client-1/media',
+    );
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body instanceof FormData).toBe(true);
+    request.flush(MESSAGE);
+  });
+
   it('notifies typing with POST', () => {
     service.notifyTyping('client-1').subscribe();
 

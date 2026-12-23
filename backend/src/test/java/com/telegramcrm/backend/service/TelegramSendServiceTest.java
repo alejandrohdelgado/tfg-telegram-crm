@@ -7,16 +7,25 @@ import static org.mockito.Mockito.when;
 
 import com.telegramcrm.backend.domain.BusinessConnection;
 import com.telegramcrm.backend.domain.Client;
+import com.telegramcrm.backend.domain.MediaFile;
+import com.telegramcrm.backend.domain.MediaKind;
 import com.telegramcrm.backend.domain.Message;
 import com.telegramcrm.backend.domain.MessageDeliveryStatus;
+import com.telegramcrm.backend.repository.MediaFileRepository;
 import com.telegramcrm.backend.repository.MessageRetryRepository;
 import com.telegramcrm.backend.service.business.BusinessConnectionService;
 import com.telegramcrm.backend.service.event.MessageDeliveryStatusChangedEvent;
+import com.telegramcrm.backend.service.media.MediaStorageService;
 import com.telegramcrm.backend.telegram.TelegramApiResponse;
 import com.telegramcrm.backend.telegram.TelegramBotApiClient;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import jakarta.persistence.EntityManager;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
@@ -44,6 +53,18 @@ class TelegramSendServiceTest {
 
     @Autowired
     private BusinessConnectionService connectionService;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    @Autowired
+    private MediaFileRepository mediaRepository;
+
+    @MockitoBean
+    private MediaStorageService mediaStorage;
+
+    @TempDir
+    Path tempDir;
 
     @Autowired
     private ApplicationEvents events;
@@ -134,6 +155,70 @@ class TelegramSendServiceTest {
                 .orElseThrow();
         assertThat(updated.getDeliveryStatus())
                 .isEqualTo(MessageDeliveryStatus.SENT);
+    }
+
+    @Test
+    void sendsAdvisorMediaMessage() throws IOException {
+        Client client = clientService.createClient(940007L, "Ana");
+        Message message = messageService.recordAdvisorMessage(client.getId(), "Documento");
+        Path file = Files.writeString(tempDir.resolve("factura.pdf"), "pdf");
+        mediaRepository.save(new MediaFile(
+                message, client, "factura.pdf", "application/pdf", 3L,
+                "ruta/factura.pdf"));
+        entityManager.flush();
+        entityManager.clear();
+        when(mediaStorage.resolve("ruta/factura.pdf")).thenReturn(file);
+        when(botApiClient.sendMedia(
+                MediaKind.DOCUMENT, 940007L, null, file, "factura.pdf", "Documento"))
+                .thenReturn(new TelegramApiResponse(true, null, null, null));
+
+        sendService.sendIfAdvisor(message.getId());
+
+        Message updated = messageService.getConversation(client.getId()).getFirst();
+        assertThat(updated.getDeliveryStatus()).isEqualTo(MessageDeliveryStatus.SENT);
+    }
+
+    @Test
+    void missingMediaFileIsScheduledForRetry() {
+        Client client = clientService.createClient(940008L, "Ana");
+        Message message = messageService.recordAdvisorMessage(client.getId(), "Documento");
+        mediaRepository.save(new MediaFile(
+                message, client, "factura.pdf", "application/pdf", 3L,
+                "ruta/ausente.pdf"));
+        entityManager.flush();
+        entityManager.clear();
+        when(mediaStorage.resolve("ruta/ausente.pdf"))
+                .thenReturn(tempDir.resolve("ausente.pdf"));
+
+        sendService.sendIfAdvisor(message.getId());
+
+        Message updated = messageService.getConversation(client.getId()).getFirst();
+        assertThat(updated.getDeliveryStatus()).isEqualTo(MessageDeliveryStatus.PENDING);
+        assertThat(retryRepository.findById(message.getId()).orElseThrow()
+                .getCycleAttemptCount()).isEqualTo(1);
+    }
+
+    @Test
+    void mediaSendFailureIsScheduledForRetry() throws IOException {
+        Client client = clientService.createClient(940009L, "Ana");
+        Message message = messageService.recordAdvisorMessage(client.getId(), "Documento");
+        Path file = Files.writeString(tempDir.resolve("factura2.pdf"), "pdf");
+        mediaRepository.save(new MediaFile(
+                message, client, "factura2.pdf", "application/pdf", 3L,
+                "ruta/factura2.pdf"));
+        entityManager.flush();
+        entityManager.clear();
+        when(mediaStorage.resolve("ruta/factura2.pdf")).thenReturn(file);
+        when(botApiClient.sendMedia(
+                MediaKind.DOCUMENT, 940009L, null, file, "factura2.pdf", "Documento"))
+                .thenThrow(new IllegalStateException("caído"));
+
+        sendService.sendIfAdvisor(message.getId());
+
+        Message updated = messageService.getConversation(client.getId()).getFirst();
+        assertThat(updated.getDeliveryStatus()).isEqualTo(MessageDeliveryStatus.PENDING);
+        assertThat(retryRepository.findById(message.getId()).orElseThrow()
+                .getCycleAttemptCount()).isEqualTo(1);
     }
 
     @Test

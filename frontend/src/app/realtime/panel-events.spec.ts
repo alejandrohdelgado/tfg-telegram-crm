@@ -53,6 +53,7 @@ describe('PanelEventsService', () => {
     deliveredAt: null,
     readAt: null,
     deletedAt: null,
+    media: null,
   };
 
   let source: FakeEventSource;

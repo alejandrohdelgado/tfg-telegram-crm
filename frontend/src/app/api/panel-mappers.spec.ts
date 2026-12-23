@@ -43,6 +43,14 @@ describe('toPanelMessage', () => {
       deliveredAt: '2026-12-16T10:00:01Z',
       readAt: null,
       deletedAt: null,
+      media: {
+        id: 'media-1',
+        kind: 'PHOTO',
+        fileName: 'foto.png',
+        mimeType: 'image/png',
+        sizeBytes: 10,
+        url: '/api/v1/media/media-1',
+      },
     });
 
     expect(message).toEqual({
@@ -54,6 +62,14 @@ describe('toPanelMessage', () => {
       readByAdvisor: false,
       createdAt: '2026-12-16T10:00:00Z',
       deletedAt: null,
+      media: {
+        id: 'media-1',
+        kind: 'PHOTO',
+        fileName: 'foto.png',
+        mimeType: 'image/png',
+        sizeBytes: 10,
+        url: '/api/v1/media/media-1',
+      },
     });
   });
 
@@ -71,6 +87,7 @@ describe('toPanelMessage', () => {
       deliveredAt: null,
       readAt: null,
       deletedAt: '2026-12-16T10:05:00Z',
+      media: null,
     });
 
     expect(message.sender).toBe('advisor');

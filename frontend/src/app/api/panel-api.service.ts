@@ -48,6 +48,22 @@ export class PanelApiService {
       .pipe(catchError((error) => this.fail(error)));
   }
 
+  sendMedia(
+    clientId: string,
+    file: File,
+    caption?: string,
+  ): Observable<MessageResponse> {
+    const form = new FormData();
+    form.append('file', file);
+    if (caption) form.append('caption', caption);
+    return this.http
+      .post<MessageResponse>(
+        `${this.baseUrl}/api/v1/clients/${clientId}/media`,
+        form,
+      )
+      .pipe(catchError((error) => this.fail(error)));
+  }
+
   notifyTyping(clientId: string): Observable<void> {
     return this.http
       .post<void>(`${this.baseUrl}/api/v1/clients/${clientId}/typing`, null)

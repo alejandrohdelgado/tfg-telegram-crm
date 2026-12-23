@@ -6,6 +6,8 @@ import com.telegramcrm.backend.domain.Client;
 import com.telegramcrm.backend.domain.Message;
 import com.telegramcrm.backend.domain.MessageDeliveryStatus;
 import com.telegramcrm.backend.domain.ConversationChannel;
+import com.telegramcrm.backend.domain.MediaFile;
+import com.telegramcrm.backend.domain.MediaKind;
 import com.telegramcrm.backend.domain.MessageSender;
 import com.telegramcrm.backend.service.ClientSummary;
 import com.telegramcrm.backend.web.dto.ClientSummaryResponse;
@@ -58,6 +60,25 @@ class ConversationMapperTest {
         assertThat(response.readAt()).isNull();
         assertThat(response.readByAdvisor()).isFalse();
         assertThat(response.readByClient()).isFalse();
+    }
+
+    @Test
+    void mapsMediaMetadata() {
+        Message message = message(MessageSender.CLIENT, MessageDeliveryStatus.DELIVERED);
+        MediaFile media = new MediaFile(
+                message, message.getClient(), "factura.pdf",
+                "application/pdf", 10L, "ruta/factura.pdf");
+        ReflectionTestUtils.setField(
+                media, "id", UUID.fromString("55555555-5555-5555-5555-555555555555"));
+        message.setMedia(media);
+
+        MessageResponse response = ConversationMapper.toMessageResponse(message);
+
+        assertThat(response.media()).isNotNull();
+        assertThat(response.media().kind()).isEqualTo(MediaKind.DOCUMENT);
+        assertThat(response.media().fileName()).isEqualTo("factura.pdf");
+        assertThat(response.media().url())
+                .isEqualTo("/api/v1/media/55555555-5555-5555-5555-555555555555");
     }
 
     @Test

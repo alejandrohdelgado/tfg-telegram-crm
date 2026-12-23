@@ -29,5 +29,6 @@ export function toPanelMessage(response: MessageResponse): PanelMessage {
     readByAdvisor: response.readByAdvisor,
     createdAt: response.createdAt,
     deletedAt: response.deletedAt,
+    media: response.media ? { ...response.media } : null,
   };
 }

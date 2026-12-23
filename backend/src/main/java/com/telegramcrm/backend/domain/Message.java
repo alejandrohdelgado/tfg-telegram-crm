@@ -9,6 +9,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -65,6 +66,9 @@ public class Message {
 
     @Column(name = "deleted_at")
     private OffsetDateTime deletedAt;
+
+    @OneToOne(mappedBy = "message", fetch = FetchType.LAZY)
+    private MediaFile media;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
@@ -201,5 +205,13 @@ public class Message {
 
     public void markDeleted(OffsetDateTime deletedAt) {
         this.deletedAt = deletedAt;
+    }
+
+    public MediaFile getMedia() {
+        return media;
+    }
+
+    public void setMedia(MediaFile media) {
+        this.media = media;
     }
 }

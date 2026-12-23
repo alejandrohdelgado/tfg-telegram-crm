@@ -1,14 +1,19 @@
 package com.telegramcrm.backend.service;
 
 import com.telegramcrm.backend.domain.ConversationChannel;
+import com.telegramcrm.backend.domain.MediaFile;
+import com.telegramcrm.backend.domain.MediaKind;
 import com.telegramcrm.backend.domain.Message;
 import com.telegramcrm.backend.domain.MessageDeliveryStatus;
 import com.telegramcrm.backend.domain.MessageSender;
 import com.telegramcrm.backend.exception.ResourceNotFoundException;
 import com.telegramcrm.backend.repository.MessageRepository;
 import com.telegramcrm.backend.service.event.MessageDeliveryStatusChangedEvent;
+import com.telegramcrm.backend.service.media.MediaStorageService;
 import com.telegramcrm.backend.telegram.TelegramApiResponse;
 import com.telegramcrm.backend.telegram.TelegramBotApiClient;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
@@ -27,16 +32,19 @@ public class TelegramSendService {
     private final TelegramBotApiClient botApiClient;
     private final MessageRetryService retryService;
     private final ApplicationEventPublisher eventPublisher;
+    private final MediaStorageService mediaStorage;
 
     public TelegramSendService(
             MessageRepository messageRepository,
             TelegramBotApiClient botApiClient,
             MessageRetryService retryService,
-            ApplicationEventPublisher eventPublisher) {
+            ApplicationEventPublisher eventPublisher,
+            MediaStorageService mediaStorage) {
         this.messageRepository = messageRepository;
         this.botApiClient = botApiClient;
         this.retryService = retryService;
         this.eventPublisher = eventPublisher;
+        this.mediaStorage = mediaStorage;
     }
 
     @Transactional
@@ -72,6 +80,25 @@ public class TelegramSendService {
     }
 
     private TelegramApiResponse send(Message message) {
+        if (message.getMedia() != null) {
+            MediaFile media = message.getMedia();
+            Path file = mediaStorage.resolve(media.getStoragePath());
+            if (!Files.isRegularFile(file)) {
+                throw new IllegalStateException("El archivo del medio no está disponible");
+            }
+            String businessId =
+                    message.getClient().getChannel() == ConversationChannel.BUSINESS
+                            ? message.getClient().getBusinessConnection()
+                                    .getBusinessConnectionId()
+                            : null;
+            return botApiClient.sendMedia(
+                    MediaKind.fromMimeType(media.getMimeType()),
+                    message.getClient().getTelegramChatId(),
+                    businessId,
+                    file,
+                    media.getFileName(),
+                    message.getContent());
+        }
         if (message.getClient().getChannel() == ConversationChannel.BUSINESS) {
             return botApiClient.sendBusinessMessage(
                     message.getClient().getBusinessConnection()

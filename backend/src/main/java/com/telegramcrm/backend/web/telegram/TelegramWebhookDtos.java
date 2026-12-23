@@ -35,6 +35,10 @@ public final class TelegramWebhookDtos {
             TelegramChatRequest chat,
             @JsonProperty("from") TelegramUserRequest from,
             String text,
+            String caption,
+            TelegramDocumentRequest document,
+            java.util.List<TelegramPhotoSizeRequest> photo,
+            TelegramVoiceRequest voice,
             TelegramContactRequest contact) {
     }
 
@@ -52,7 +56,35 @@ public final class TelegramWebhookDtos {
             TelegramChatRequest chat,
             @JsonProperty("from") TelegramUserRequest from,
             String text,
+            String caption,
+            TelegramDocumentRequest document,
+            java.util.List<TelegramPhotoSizeRequest> photo,
+            TelegramVoiceRequest voice,
             TelegramContactRequest contact) {
+    }
+
+    public record TelegramDocumentRequest(
+            @JsonProperty("file_id") String fileId,
+            @JsonProperty("file_unique_id") String fileUniqueId,
+            @JsonProperty("file_name") String fileName,
+            @JsonProperty("mime_type") String mimeType,
+            @JsonProperty("file_size") Long fileSize) {
+    }
+
+    public record TelegramPhotoSizeRequest(
+            @JsonProperty("file_id") String fileId,
+            @JsonProperty("file_unique_id") String fileUniqueId,
+            Integer width,
+            Integer height,
+            @JsonProperty("file_size") Long fileSize) {
+    }
+
+    public record TelegramVoiceRequest(
+            @JsonProperty("file_id") String fileId,
+            @JsonProperty("file_unique_id") String fileUniqueId,
+            @JsonProperty("mime_type") String mimeType,
+            @JsonProperty("file_size") Long fileSize,
+            Integer duration) {
     }
 
     public record TelegramContactRequest(

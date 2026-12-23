@@ -30,6 +30,7 @@ function createStore() {
     disconnectEvents: vi.fn(),
     selectClient: vi.fn(),
     sendMessage: vi.fn(() => of(true)),
+    sendMedia: vi.fn(() => of(true)),
     retryMessage: vi.fn(),
     notifyTyping: vi.fn(),
   } as unknown as PanelStore;
@@ -57,6 +58,7 @@ function panelMessage(overrides: Partial<PanelMessage> = {}): PanelMessage {
     readByAdvisor: false,
     createdAt: '2026-12-16T10:00:00Z',
     deletedAt: null,
+    media: null,
     ...overrides,
   };
 }
@@ -262,6 +264,53 @@ describe('App', () => {
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Origen: campana');
     expect(text).toContain('Contacto: +34600123456');
+  });
+
+  it('renders image media', () => {
+    fake.clients.set([CLIENT]);
+    fake.selectedId.set('c1');
+    fake.messages.set([
+      panelMessage({
+        media: {
+          id: 'media-1',
+          kind: 'PHOTO',
+          fileName: 'foto.png',
+          mimeType: 'image/png',
+          sizeBytes: 1,
+          url: '/api/v1/media/media-1',
+        },
+      }),
+    ]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    const image = fixture.nativeElement.querySelector(
+      '.media-image',
+    ) as HTMLImageElement;
+
+    expect(image.getAttribute('src')).toBe('/api/v1/media/media-1');
+  });
+
+  it('sends the selected file', () => {
+    fake.clients.set([CLIENT]);
+    fake.selectedId.set('c1');
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const file = new File(['x'], 'a.pdf', { type: 'application/pdf' });
+
+    (
+      fixture.componentInstance as unknown as {
+        onFileSelected: (event: Event) => void;
+      }
+    ).onFileSelected({
+      target: { files: [file] },
+    } as unknown as Event);
+    fixture.detectChanges();
+    (
+      fixture.nativeElement.querySelector('.composer button[type="submit"]') as HTMLButtonElement
+    ).click();
+
+    expect(fake.store.sendMedia).toHaveBeenCalledWith(file, '');
   });
 
   it('offers retry only for failed advisor messages', () => {

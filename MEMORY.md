@@ -4,7 +4,7 @@
 
 ## Estado Actual
 
-- **SPEC-001 a SPEC-010:** implementadas.
+- **SPEC-001 a SPEC-011:** implementadas.
 - **SPEC-004 (API REST):** cerrada (T01–T09: contrato, DTOs, errores, health, listado, conversación, alta, lectura y CORS). 61 tests en verde.
 - **SPEC-005 (SSE):** cerrada (T01–T10: contrato 1.2.0, eventos, payload, suscriptor, broadcaster, endpoint con snapshot, listener after-commit, latido/ciclo de vida e integración real con dos pestañas). 95 tests en verde.
 - **SPEC-006 (Webhook y onboarding):** cerrada (T01–T14: contrato 1.3.0, idempotencia, webhook, onboarding, mensajes entrantes, tipos no soportados, envío saliente, reintentos, SSE de entrega y prueba de integración). 137 tests en verde.
@@ -12,7 +12,8 @@
 - **SPEC-008 (E2E y hardening):** cerrada (T01–T06: errores 405/415, timeouts de Telegram, auditoría, guion E2E, ejecución real E1–E10 e informe). **Fase 1 completada** el 2026-12-17; 140 tests de backend y 47 de frontend en verde.
 - **SPEC-009 (Business Bots):** cerrada (T01–T11: contrato 1.4.0, conexiones múltiples, recepción Business, ventana 24 h, recibos de lectura, borrados, panel y bienvenida Business). 177 tests de backend y 54 de frontend en verde; E2E Business real verificado.
 - **SPEC-010 (UX conversacional):** cerrada (T01–T07: menú inline, callbacks, deep links, typing, contacto y panel). 210 tests de backend y 59 de frontend en verde.
-- **SPEC-011 a SPEC-015:** sin documentar; se abrirán una a una.
+- **SPEC-011 (Medios):** cerrada (T01–T08: contrato 1.6.0, almacenamiento local, recepción, descarga, envío, reintentos y panel). 246 tests backend y 63 frontend; pendiente la prueba manual con archivos reales.
+- **SPEC-012 a SPEC-015:** sin documentar; se abrirán una a una.
 - **Código:** backend con la API REST, SSE y el webhook de Telegram de Fase 1, y frontend Angular conectado a la API y al SSE.
 - **Alcance:** MVP ampliado en dos fases. Ya no es solo texto: incluye Business Bots, botones, medios, checklists, encuestas, rich messages, ediciones/borrados/reacciones y expedientes internos.
 
@@ -45,7 +46,7 @@ Una spec cada vez, con puertas de aprobación:
 |---|---|---|
 | 009 | Business Bots: conexión, permisos, mensajes business, responder en nombre del asesor, recibos de lectura, ventana 24 h, borrados | ✅ Implementada (T01–T11) |
 | 010 | UX conversacional: botones inline + callbacks, deep links, typing, compartir contacto | ✅ Implementada (T01–T07) |
-| 011 | Medios: documentos, fotos y voz; almacenamiento, descarga y visor | ⏳ Sin documentar |
+| 011 | Medios: documentos, fotos y voz; almacenamiento, descarga y visor | ✅ Implementada (T01–T08) |
 | 012 | Estructurados: checklists (requiere 009), encuestas/quizzes y rich messages | ⏳ Sin documentar |
 | 013 | Trazabilidad y expedientes: ediciones, borrados, reacciones, versiones y casos internos | ⏳ Sin documentar |
 | 014 | Mini App de solo lectura (opcional, fuera del MVP) | ⏳ Sin documentar |
@@ -89,6 +90,7 @@ Una spec cada vez, con puertas de aprobación:
 - PostgreSQL 18 en Docker Compose, Flyway como fuente del esquema, `ddl-auto=validate`.
 - Frontend Angular 22 + TypeScript, Vitest.
 - SSE backend → Angular.
+- Medios en disco local (`media/`, fuera de git); 20 MB entrada / 50 MB salida.
 - ngrok para el webhook HTTPS local.
 - IDs UUID como string; fechas ISO-8601 con offset.
 - Errores RFC 7807, sin trazas internas.

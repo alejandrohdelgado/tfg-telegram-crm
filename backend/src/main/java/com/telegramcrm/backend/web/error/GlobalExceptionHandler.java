@@ -1,6 +1,8 @@
 package com.telegramcrm.backend.web.error;
 
 import com.telegramcrm.backend.exception.DuplicateClientException;
+import com.telegramcrm.backend.exception.MediaTooLargeException;
+import com.telegramcrm.backend.exception.MediaTypeNotAllowedException;
 import com.telegramcrm.backend.exception.ResourceNotFoundException;
 import com.telegramcrm.backend.exception.SnapshotUnavailableException;
 import com.telegramcrm.backend.exception.WebhookUnauthorizedException;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 /**
  * Traduce excepciones internas a respuestas RFC 7807.
@@ -67,6 +70,23 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     ProblemDetail handleMediaTypeNotSupported(HttpServletRequest request) {
         return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "El tipo de contenido no está soportado", request);
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    ProblemDetail handleMissingPart(HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST,
+                "Falta una parte obligatoria de la solicitud", request);
+    }
+
+    @ExceptionHandler(MediaTooLargeException.class)
+    ProblemDetail handleMediaTooLarge(MediaTooLargeException ex, HttpServletRequest request) {
+        return build(HttpStatus.PAYLOAD_TOO_LARGE, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(MediaTypeNotAllowedException.class)
+    ProblemDetail handleMediaTypeNotAllowed(
+            MediaTypeNotAllowedException ex, HttpServletRequest request) {
+        return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, ex.getMessage(), request);
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)

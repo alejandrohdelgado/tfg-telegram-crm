@@ -35,6 +35,7 @@ function message(id: string, overrides: Partial<PanelMessage> = {}): PanelMessag
     readByAdvisor: false,
     createdAt: '2026-12-16T10:00:00Z',
     deletedAt: null,
+    media: null,
     ...overrides,
   };
 }

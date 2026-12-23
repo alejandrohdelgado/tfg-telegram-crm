@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.telegramcrm.backend.exception.DuplicateClientException;
+import com.telegramcrm.backend.exception.MediaTooLargeException;
+import com.telegramcrm.backend.exception.MediaTypeNotAllowedException;
 import com.telegramcrm.backend.exception.ResourceNotFoundException;
 import com.telegramcrm.backend.exception.SnapshotUnavailableException;
 import com.telegramcrm.backend.web.dto.CreateMessageRequest;
@@ -135,6 +137,20 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.detail").value("El tipo de contenido no está soportado"));
     }
 
+    @Test
+    void mediaTooLargeReturns413() throws Exception {
+        mockMvc.perform(get("/errors/media-too-large"))
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(jsonPath("$.title").value("Payload Too Large"));
+    }
+
+    @Test
+    void mediaTypeNotAllowedReturns415() throws Exception {
+        mockMvc.perform(get("/errors/media-type"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.title").value("Unsupported Media Type"));
+    }
+
     @RestController
     static class ThrowingController {
 
@@ -174,6 +190,16 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/errors/snapshot")
         void snapshot() {
             throw new SnapshotUnavailableException("SECRETO-SNAPSHOT SQL");
+        }
+
+        @GetMapping("/errors/media-too-large")
+        void mediaTooLarge() {
+            throw new MediaTooLargeException();
+        }
+
+        @GetMapping("/errors/media-type")
+        void mediaType() {
+            throw new MediaTypeNotAllowedException();
         }
     }
 }

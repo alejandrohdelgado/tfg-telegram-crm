@@ -20,5 +20,6 @@ public record MessageResponse(
         OffsetDateTime sentAt,
         OffsetDateTime deliveredAt,
         OffsetDateTime readAt,
-        OffsetDateTime deletedAt) {
+        OffsetDateTime deletedAt,
+        MediaResponse media) {
 }

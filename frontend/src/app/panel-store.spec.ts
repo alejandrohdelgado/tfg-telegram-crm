@@ -62,6 +62,7 @@ function messageResponse(
     deliveredAt: null,
     readAt: null,
     deletedAt: null,
+    media: null,
     ...overrides,
   };
 }
@@ -337,6 +338,31 @@ describe('PanelStore', () => {
     store.disconnectEvents();
 
     expect(source.closed).toBe(true);
+  });
+
+  it('sends media for the selected client', () => {
+    store.selectClient('c1');
+    http.expectOne(`${base}/api/v1/clients/c1/messages`).flush([]);
+    const file = new File(['x'], 'a.pdf', { type: 'application/pdf' });
+
+    store.sendMedia(file, 'Hola').subscribe();
+
+    const request = http.expectOne(`${base}/api/v1/clients/c1/media`);
+    expect(request.request.method).toBe('POST');
+    request.flush(messageResponse({
+      id: 'm9',
+      media: {
+        id: 'media-1',
+        kind: 'DOCUMENT',
+        fileName: 'a.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 1,
+        url: '/api/v1/media/media-1',
+      },
+    }));
+    http.expectOne(`${base}/api/v1/clients`).flush([CLIENT]);
+
+    expect(store.messages().some((message) => message.id === 'm9')).toBe(true);
   });
 
   it('notifies typing through the API', () => {

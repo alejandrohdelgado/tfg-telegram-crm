@@ -9,6 +9,7 @@ import com.telegramcrm.backend.exception.ResourceNotFoundException;
 import com.telegramcrm.backend.repository.ClientRepository;
 import com.telegramcrm.backend.repository.MessageRepository;
 import com.telegramcrm.backend.service.business.BusinessReplyPolicy;
+import com.telegramcrm.backend.service.event.AdvisorMirroredMessageEvent;
 import com.telegramcrm.backend.service.event.MessageCreatedEvent;
 import com.telegramcrm.backend.service.event.MessageReadEvent;
 import java.time.OffsetDateTime;
@@ -59,6 +60,18 @@ public class MessageService {
         message.setDeliveryStatus(MessageDeliveryStatus.PENDING);
         Message saved = messageRepository.save(message);
         eventPublisher.publishEvent(new MessageCreatedEvent(saved.getId()));
+        return saved;
+    }
+
+    @Transactional
+    public Message recordMirroredAdvisorMessage(UUID clientId, String content) {
+        Client client = requireClient(clientId);
+        Message message = new Message(
+                client, MessageSender.ADVISOR, requireContent(content));
+        message.setDeliveryStatus(MessageDeliveryStatus.DELIVERED);
+        message.setDeliveredAt(nowInDatabasePrecision());
+        Message saved = messageRepository.save(message);
+        eventPublisher.publishEvent(new AdvisorMirroredMessageEvent(saved.getId()));
         return saved;
     }
 

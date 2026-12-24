@@ -15,6 +15,7 @@ import com.telegramcrm.backend.domain.MessageSender;
 import com.telegramcrm.backend.service.ClientSummary;
 import com.telegramcrm.backend.service.event.ConversationEventBroadcaster;
 import com.telegramcrm.backend.service.event.ConversationEventPayloadService;
+import com.telegramcrm.backend.service.event.AdvisorMirroredMessageEvent;
 import com.telegramcrm.backend.service.event.MessageCreatedEvent;
 import com.telegramcrm.backend.service.event.MessageDeletedEvent;
 import com.telegramcrm.backend.service.event.MessageDeliveryStatusChangedEvent;
@@ -120,6 +121,14 @@ class ConversationEventListenerTest {
                 status -> publisher.publishEvent(new MessageDeletedEvent(messageId)));
 
         capturedPayload(SseEventNames.MESSAGE_DELETED);
+    }
+
+    @Test
+    void committedMirroredAdvisorMessageBroadcastsCreatedEvent() {
+        transactionTemplate.executeWithoutResult(status ->
+                publisher.publishEvent(new AdvisorMirroredMessageEvent(messageId)));
+
+        capturedPayload(SseEventNames.MESSAGE_CREATED);
     }
 
     private MessageEventResponse capturedPayload(String eventName) {

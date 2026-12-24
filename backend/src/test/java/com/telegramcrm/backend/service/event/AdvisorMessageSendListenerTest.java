@@ -37,6 +37,14 @@ class AdvisorMessageSendListenerTest {
     }
 
     @Test
+    void mirroredAdvisorMessageIsNotResent() {
+        transactionTemplate.executeWithoutResult(status ->
+                publisher.publishEvent(new AdvisorMirroredMessageEvent(messageId)));
+
+        verify(sendService, after(200).never()).sendIfAdvisor(any());
+    }
+
+    @Test
     void rolledBackTransactionDoesNotSend() {
         transactionTemplate.executeWithoutResult(status -> {
             publisher.publishEvent(new MessageCreatedEvent(messageId));

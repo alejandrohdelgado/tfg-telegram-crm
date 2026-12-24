@@ -1,5 +1,6 @@
 package com.telegramcrm.backend.web.error;
 
+import com.telegramcrm.backend.exception.AuthenticationFailedException;
 import com.telegramcrm.backend.exception.DuplicateClientException;
 import com.telegramcrm.backend.exception.MediaTooLargeException;
 import com.telegramcrm.backend.exception.MediaTypeNotAllowedException;
@@ -70,6 +71,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     ProblemDetail handleMediaTypeNotSupported(HttpServletRequest request) {
         return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "El tipo de contenido no está soportado", request);
+    }
+
+    @ExceptionHandler(AuthenticationFailedException.class)
+    ProblemDetail handleAuthenticationFailed(
+            AuthenticationFailedException ex, HttpServletRequest request) {
+        return build(HttpStatus.UNAUTHORIZED, ex.getMessage(), request);
     }
 
     @ExceptionHandler(MissingServletRequestPartException.class)

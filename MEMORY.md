@@ -223,6 +223,7 @@ Comandos:
 ## Deuda Técnica / Pendientes
 
 - Sin autenticación de asesor.
+- Autenticación de panel de prototipo: login único validado por el backend; la API sigue sin token de sesión, formalizar en una spec futura.
 - Llamadas HTTP a Telegram dentro de transacciones de BD, acotadas por el timeout de lectura (10 s por defecto); valorar moverlas fuera si crece la carga.
 - Flyway avisa de que PostgreSQL 18 es más reciente que su versión soportada.
 - `MessageService.markReadByAdvisor` ya no marca `READ` mensajes de asesor (corregido en SPEC-004).

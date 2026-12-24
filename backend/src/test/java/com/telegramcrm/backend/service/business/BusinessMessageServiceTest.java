@@ -67,13 +67,17 @@ class BusinessMessageServiceTest {
     }
 
     @Test
-    void ignoresMessagesSentByTheBusinessUser() {
+    void mirrorsMessagesSentByTheBusinessUser() {
         service.handle(990102L, new TelegramBusinessContact(
                 "business-1", 7001L, 555L, 12L, "Respuesta",
                 new TelegramProfile("Asesor", null, null)));
 
-        assertThat(clientService.findBusinessClient(7001L, connection.getId()))
-                .isEmpty();
+        Client client = clientService
+                .findBusinessClient(7001L, connection.getId())
+                .orElseThrow();
+        var messages = messageService.getConversation(client.getId());
+        assertThat(messages).hasSize(1);
+        assertThat(messages.getFirst().getSender()).isEqualTo(MessageSender.ADVISOR);
     }
 
     @Test

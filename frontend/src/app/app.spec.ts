@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { computed, signal } from '@angular/core';
+import { computed, signal, WritableSignal } from '@angular/core';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
+import { AuthService } from './auth/auth.service';
 import { BusinessConnectionResponse } from './api/api-models';
 import { PanelClient, PanelMessage } from './conversation';
 import { PanelStore } from './panel-store';
@@ -65,13 +66,37 @@ function panelMessage(overrides: Partial<PanelMessage> = {}): PanelMessage {
 
 describe('App', () => {
   let fake: ReturnType<typeof createStore>;
+  let authenticated: WritableSignal<boolean>;
+  let auth: AuthService;
 
   beforeEach(() => {
     fake = createStore();
+    authenticated = signal(true);
+    auth = {
+      isAuthenticated: authenticated.asReadonly(),
+      login: vi.fn(() => {
+        authenticated.set(true);
+        return of(true);
+      }),
+      logout: vi.fn(),
+    } as unknown as AuthService;
     TestBed.configureTestingModule({
       imports: [App],
-      providers: [{ provide: PanelStore, useValue: fake.store }],
+      providers: [
+        { provide: PanelStore, useValue: fake.store },
+        { provide: AuthService, useValue: auth },
+      ],
     });
+  });
+
+  it('shows the login form when not authenticated', () => {
+    authenticated.set(false);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.login-card')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.app-shell')).toBeNull();
+    expect(fake.store.loadClients).not.toHaveBeenCalled();
   });
 
   it('loads clients and connects events on init', () => {

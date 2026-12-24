@@ -1,3 +1,36 @@
+@if (!auth.isAuthenticated()) {
+  <main class="login-screen">
+    <form class="login-card" (submit)="login($event)">
+      <h1>Panel de asesoría</h1>
+      <p class="login-subtitle">Acceso restringido</p>
+
+      <label for="login-user">Usuario</label>
+      <input
+        id="login-user"
+        autocomplete="username"
+        [value]="loginUsername()"
+        (input)="updateLoginUsername($event)"
+      />
+
+      <label for="login-password">Contraseña</label>
+      <input
+        id="login-password"
+        type="password"
+        autocomplete="current-password"
+        [value]="loginPassword()"
+        (input)="updateLoginPassword($event)"
+      />
+
+      @if (loginError()) {
+        <p class="login-error" role="alert">{{ loginError() }}</p>
+      }
+
+      <button type="submit" [disabled]="!loginUsername().trim() || !loginPassword()">
+        Entrar
+      </button>
+    </form>
+  </main>
+} @else {
 <div class="app-shell">
   <header class="topbar">
     <div class="brand">
@@ -12,6 +45,7 @@
       <span class="unread-pill" aria-live="polite">
         {{ unreadTotal() }} sin leer
       </span>
+      <button type="button" class="icon-button" (click)="logout()">Salir</button>
     </div>
   </header>
 
@@ -190,3 +224,4 @@
     </section>
   </div>
 </div>
+}

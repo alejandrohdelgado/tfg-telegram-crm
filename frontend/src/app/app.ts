@@ -9,6 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { AuthService } from './auth/auth.service';
 import { DeliveryStatus, PanelMessage } from './conversation';
 import { PanelStore } from './panel-store';
 
@@ -20,6 +21,10 @@ import { PanelStore } from './panel-store';
 })
 export class App implements OnInit, OnDestroy {
   protected readonly store = inject(PanelStore);
+  protected readonly auth = inject(AuthService);
+  protected readonly loginUsername = signal('');
+  protected readonly loginPassword = signal('');
+  protected readonly loginError = signal('');
   protected readonly draft = signal('');
   protected readonly sending = signal(false);
   protected readonly selectedFile = signal<File | null>(null);
@@ -44,9 +49,42 @@ export class App implements OnInit, OnDestroy {
   });
 
   ngOnInit(): void {
+    if (this.auth.isAuthenticated()) {
+      this.startPanel();
+    }
+  }
+
+  private startPanel(): void {
     this.store.loadClients();
     this.store.loadConnections();
     this.store.connectEvents();
+  }
+
+  protected updateLoginUsername(event: Event): void {
+    this.loginUsername.set((event.target as HTMLInputElement).value);
+  }
+
+  protected updateLoginPassword(event: Event): void {
+    this.loginPassword.set((event.target as HTMLInputElement).value);
+  }
+
+  protected login(event: Event): void {
+    event.preventDefault();
+    this.loginError.set('');
+    this.auth
+      .login(this.loginUsername().trim(), this.loginPassword())
+      .subscribe((ok) => {
+        if (ok) {
+          this.startPanel();
+        } else {
+          this.loginError.set('Usuario o contraseña incorrectos');
+        }
+      });
+  }
+
+  protected logout(): void {
+    this.store.disconnectEvents();
+    this.auth.logout();
   }
 
   ngOnDestroy(): void {

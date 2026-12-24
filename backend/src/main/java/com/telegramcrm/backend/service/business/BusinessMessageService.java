@@ -43,7 +43,21 @@ public class BusinessMessageService {
         BusinessConnection connection =
                 connectionService.resolve(incoming.businessConnectionId());
         if (incoming.fromId() == connection.getUserId()) {
-            updateService.markProcessed(updateId, "IGNORED_ADVISOR");
+            String advisorText =
+                    incoming.text() == null ? null : incoming.text().trim();
+            if (advisorText != null
+                    && !advisorText.isBlank()
+                    && advisorText.length() <= 4096) {
+                Client advisorClient = clientService.findOrCreateBusinessClient(
+                        connection,
+                        incoming.chatId(),
+                        TelegramDisplayName.of(incoming.chatId(), incoming.profile()));
+                messageService.recordMirroredAdvisorMessage(
+                        advisorClient.getId(), advisorText);
+                updateService.markProcessed(updateId, "ADVISOR_MIRRORED");
+            } else {
+                updateService.markProcessed(updateId, "IGNORED_ADVISOR");
+            }
             return;
         }
         String text = incoming.text() == null ? null : incoming.text().trim();

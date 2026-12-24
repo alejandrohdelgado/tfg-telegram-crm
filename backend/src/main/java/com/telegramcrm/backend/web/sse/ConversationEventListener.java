@@ -2,6 +2,7 @@ package com.telegramcrm.backend.web.sse;
 
 import com.telegramcrm.backend.service.event.ConversationEventBroadcaster;
 import com.telegramcrm.backend.service.event.ConversationEventPayloadService;
+import com.telegramcrm.backend.service.event.AdvisorMirroredMessageEvent;
 import com.telegramcrm.backend.service.event.MessageCreatedEvent;
 import com.telegramcrm.backend.service.event.MessageDeletedEvent;
 import com.telegramcrm.backend.service.event.MessageDeliveryStatusChangedEvent;
@@ -39,6 +40,11 @@ public class ConversationEventListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onMessageCreated(MessageCreatedEvent event) {
+        broadcast(SseEventNames.MESSAGE_CREATED, event.messageId());
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onMirroredAdvisorMessage(AdvisorMirroredMessageEvent event) {
         broadcast(SseEventNames.MESSAGE_CREATED, event.messageId());
     }
 

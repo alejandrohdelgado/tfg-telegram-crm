@@ -21,6 +21,14 @@
 - `specs/features/` — Especificaciones (`spec.md`) y planes (`plan.md`) de cada iteración.
 - `MEMORY.md` — Hallazgos de la investigación, decisiones técnicas y estado vivo.
 
+## Reglas de Implementación por Plan
+- Antes de modificar cualquier fichero, mostrar el código o diff exacto que se va a aplicar.
+- Explicar cada fichero afectado: qué cambia y por qué.
+- Mostrar también los tests nuevos o modificados cuando la tarea los tenga.
+- Esperar aprobación explícita antes de aplicar cada bloque.
+- Dividir bloques grandes en partes aproximadas de 50 líneas y aprobar una por una.
+- No marcar una tarea como completada hasta ejecutar las verificaciones correspondientes.
+
 ## Reglas Locales
 1. Las reglas globales, agentes (`Ask`, `Review`) y comandos (`/spec`, `/plan`, `/implement`, `/tdd`, `/quick`, `/review`) residen en `~/.config/opencode/`.
 2. Prohibido usar datos reales de clientes o hardcodear el token del bot de Telegram (usar siempre variables de entorno).

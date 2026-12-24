@@ -1,5 +1,6 @@
 package com.telegramcrm.backend;
 
+import com.telegramcrm.backend.config.AuthProperties;
 import com.telegramcrm.backend.config.MediaProperties;
 import com.telegramcrm.backend.config.SseProperties;
 import com.telegramcrm.backend.config.TelegramProperties;
@@ -15,7 +16,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         SseProperties.class,
         TelegramProperties.class,
         TypingProperties.class,
-        MediaProperties.class})
+        MediaProperties.class,
+        AuthProperties.class})
 @EnableScheduling
 @EnableAsync
 public class BackendApplication {

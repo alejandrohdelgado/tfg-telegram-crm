@@ -19,7 +19,15 @@ export function toPanelClient(response: ClientSummaryResponse): PanelClient {
   };
 }
 
-export function toPanelMessage(response: MessageResponse): PanelMessage {
+function resolveMediaUrl(url: string, apiBaseUrl: string): string {
+  if (!apiBaseUrl || !url.startsWith('/')) return url;
+  return `${apiBaseUrl.replace(/\/+$/, '')}${url}`;
+}
+
+export function toPanelMessage(
+  response: MessageResponse,
+  apiBaseUrl = '',
+): PanelMessage {
   return {
     id: response.id,
     clientId: response.clientId,
@@ -29,6 +37,11 @@ export function toPanelMessage(response: MessageResponse): PanelMessage {
     readByAdvisor: response.readByAdvisor,
     createdAt: response.createdAt,
     deletedAt: response.deletedAt,
-    media: response.media ? { ...response.media } : null,
+    media: response.media
+      ? {
+          ...response.media,
+          url: resolveMediaUrl(response.media.url, apiBaseUrl),
+        }
+      : null,
   };
 }

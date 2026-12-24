@@ -143,6 +143,60 @@ describe('PanelStore', () => {
     ).toBe(true);
   });
 
+  it('resolves media URLs in loaded conversation messages', () => {
+    store.selectClient('c1');
+
+    http
+      .expectOne(`${base}/api/v1/clients/c1/messages`)
+      .flush([
+        messageResponse({
+          id: 'm-media',
+          sender: 'ADVISOR',
+          media: {
+            id: 'media-1',
+            kind: 'DOCUMENT',
+            fileName: 'a.pdf',
+            mimeType: 'application/pdf',
+            sizeBytes: 1,
+            url: '/api/v1/media/media-1',
+          },
+        }),
+      ]);
+
+    expect(store.messages()[0].media?.url).toBe(
+      `${base}/api/v1/media/media-1`,
+    );
+  });
+
+  it('resolves media URLs in SSE messages', () => {
+    store.selectClient('c1');
+    http.expectOne(`${base}/api/v1/clients/c1/messages`).flush([]);
+    store.connectEvents();
+
+    source.emit(
+      'message.created',
+      JSON.stringify({
+        message: messageResponse({
+          id: 'm-sse-media',
+          sender: 'ADVISOR',
+          media: {
+            id: 'media-2',
+            kind: 'DOCUMENT',
+            fileName: 'b.pdf',
+            mimeType: 'application/pdf',
+            sizeBytes: 1,
+            url: '/api/v1/media/media-2',
+          },
+        }),
+        client: CLIENT,
+      }),
+    );
+
+    expect(store.messages()[0].media?.url).toBe(
+      `${base}/api/v1/media/media-2`,
+    );
+  });
+
   it('keeps messages when marking as read fails', () => {
     store.selectClient('c1');
 
@@ -362,7 +416,9 @@ describe('PanelStore', () => {
     }));
     http.expectOne(`${base}/api/v1/clients`).flush([CLIENT]);
 
-    expect(store.messages().some((message) => message.id === 'm9')).toBe(true);
+    const sent = store.messages().find((message) => message.id === 'm9');
+    expect(sent).toBeDefined();
+    expect(sent?.media?.url).toBe(`${base}/api/v1/media/media-1`);
   });
 
   it('notifies typing through the API', () => {

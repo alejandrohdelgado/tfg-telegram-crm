@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { catchError, map, Observable, of, Subscription, tap } from 'rxjs';
 import { ApiError } from './api/api-error';
+import { API_BASE_URL } from './api/api.config';
 import { BusinessConnectionResponse } from './api/api-models';
 import { PanelApiService } from './api/panel-api.service';
 import { toPanelClient, toPanelMessage } from './api/panel-mappers';
@@ -20,6 +21,7 @@ import { PanelEventsService } from './realtime/panel-events.service';
 export class PanelStore {
   private readonly api = inject(PanelApiService);
   private readonly events = inject(PanelEventsService);
+  private readonly apiBaseUrl = inject(API_BASE_URL);
   private readonly state = signal<PanelState>({
     clients: [],
     selectedClientId: null,
@@ -74,7 +76,9 @@ export class PanelStore {
     this.error.set(null);
     this.api.getConversation(clientId).subscribe({
       next: (messages) => {
-        const mapped = messages.map(toPanelMessage);
+        const mapped = messages.map((message) =>
+          toPanelMessage(message, this.apiBaseUrl),
+        );
         this.state.update((state) => ({ ...state, messages: mapped }));
         this.loading.set(false);
         this.markUnreadAsRead(mapped);
@@ -91,7 +95,7 @@ export class PanelStore {
     return this.api.sendAdvisorMessage(clientId, content).pipe(
       tap((response) => {
         this.state.update((state) =>
-          applyMessage(state, toPanelMessage(response)),
+          applyMessage(state, toPanelMessage(response, this.apiBaseUrl)),
         );
         this.refreshClients();
       }),
@@ -110,7 +114,7 @@ export class PanelStore {
     return this.api.sendMedia(clientId, file, caption.trim()).pipe(
       tap((response) => {
         this.state.update((state) =>
-          applyMessage(state, toPanelMessage(response)),
+          applyMessage(state, toPanelMessage(response, this.apiBaseUrl)),
         );
         this.refreshClients();
       }),
@@ -134,7 +138,7 @@ export class PanelStore {
     this.api.retryMessage(message.id).subscribe({
       next: (response) => {
         this.state.update((state) =>
-          applyMessage(state, toPanelMessage(response)),
+          applyMessage(state, toPanelMessage(response, this.apiBaseUrl)),
         );
       },
       error: (error: ApiError) => this.error.set(error.message),
@@ -167,7 +171,7 @@ export class PanelStore {
           applyMessageCreated(
             state,
             toPanelClient(event.client),
-            toPanelMessage(event.message),
+            toPanelMessage(event.message, this.apiBaseUrl),
           ),
         );
         break;
@@ -176,7 +180,7 @@ export class PanelStore {
           applyMessageRead(
             state,
             toPanelClient(event.client),
-            toPanelMessage(event.message),
+            toPanelMessage(event.message, this.apiBaseUrl),
           ),
         );
         break;
@@ -186,7 +190,7 @@ export class PanelStore {
           applyDeliveryChanged(
             state,
             toPanelClient(event.client),
-            toPanelMessage(event.message),
+            toPanelMessage(event.message, this.apiBaseUrl),
           ),
         );
         break;
@@ -208,7 +212,7 @@ export class PanelStore {
       if (message.sender !== 'client' || message.readByAdvisor) continue;
       this.api.markAsRead(message.id).subscribe({
         next: (response) => {
-          const updated = toPanelMessage(response);
+          const updated = toPanelMessage(response, this.apiBaseUrl);
           this.state.update((state) => ({
             ...state,
             messages: state.messages.map((current) =>
